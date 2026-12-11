@@ -1,0 +1,40 @@
+name: paper-trading
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: paper
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: load state
+        run: |
+          git fetch origin paper-data:paper-data 2>/dev/null && git show paper-data:state.json > state.json || echo "no state yet"
+      - name: run bot
+        run: node paper-bot.mjs
+      - name: save state
+        run: |
+          git config user.name "paper-bot"
+          git config user.email "paper-bot@users.noreply.github.com"
+          cp state.json /tmp/state.json
+          rm -f state.json
+          if git show-ref --verify --quiet refs/heads/paper-data; then
+            git checkout paper-data
+          else
+            git checkout --orphan paper-data
+            git rm -rf . > /dev/null
+          fi
+          cp /tmp/state.json state.json
+          git add state.json
+          git commit -m "update state" || exit 0
+          git push origin paper-data
