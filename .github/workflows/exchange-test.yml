@@ -1,0 +1,50 @@
+name: exchange-test
+on:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: test exchanges
+        run: |
+          cat > t.mjs <<'EOF'
+          import fs from "node:fs";
+          const C = ["BTC", "ETH", "BNB"];
+          const E = [
+            ["OKX (perp)", c => `https://www.okx.com/api/v5/market/candles?instId=${c}-USDT-SWAP&bar=1m&limit=5`, j => j.code === "0" && j.data.length > 0],
+            ["Binance (perp)", c => `https://fapi.binance.com/fapi/v1/klines?symbol=${c}USDT&interval=1m&limit=5`, j => Array.isArray(j) && j.length > 0],
+            ["Binance (spot)", c => `https://data-api.binance.vision/api/v3/klines?symbol=${c}USDT&interval=1m&limit=5`, j => Array.isArray(j) && j.length > 0],
+            ["Bybit (perp)", c => `https://api.bybit.com/v5/market/kline?category=linear&symbol=${c}USDT&interval=1&limit=5`, j => j.retCode === 0 && j.result.list.length > 0],
+            ["Bitget (perp)", c => `https://api.bitget.com/api/v2/mix/market/candles?symbol=${c}USDT&productType=USDT-FUTURES&granularity=1m&limit=5`, j => j.code === "00000" && j.data.length > 0],
+            ["Gate.io (perp)", c => `https://api.gateio.ws/api/v4/futures/usdt/candlesticks?contract=${c}_USDT&interval=1m&limit=5`, j => Array.isArray(j) && j.length > 0],
+            ["MEXC (perp)", c => `https://contract.mexc.com/api/v1/contract/kline/${c}_USDT?interval=Min1`, j => j.success === true && j.data.time.length > 0],
+            ["KuCoin (spot)", c => `https://api.kucoin.com/api/v1/market/candles?type=1min&symbol=${c}-USDT`, j => j.code === "200000" && j.data.length > 0],
+            ["Coinbase (spot)", c => c === "BNB" ? null : `https://api.exchange.coinbase.com/products/${c}-USD/candles?granularity=60`, j => Array.isArray(j) && j.length > 0],
+            ["Kraken (spot)", c => c === "BNB" ? null : `https://api.kraken.com/0/public/OHLC?pair=${c === "BTC" ? "XBTUSD" : "ETHUSD"}&interval=1`, j => j.error.length === 0]
+          ];
+          async function test(url, ok) {
+            if (!url) return "—";
+            const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 8000);
+            try {
+              const r = await fetch(url, { signal: ctl.signal, headers: { "user-agent": "qafila-test" } });
+              if (!r.ok) return "❌ " + r.status;
+              const j = await r.json();
+              return ok(j) ? "✅" : "❌ data";
+            } catch (e) { return "❌ " + (e.name === "AbortError" ? "timeout" : "err"); }
+            finally { clearTimeout(t); }
+          }
+          let where = "";
+          try { const j = await (await fetch("https://ipinfo.io/json")).json(); where = `${j.country} ${j.region}`; } catch (_) {}
+          let md = `### Exchange test (runner: ${where})\n\n| Exchange | BTC | ETH | BNB |\n|---|---|---|---|\n`;
+          for (const [name, url, ok] of E) {
+            const cells = await Promise.all(C.map(c => test(url(c), ok)));
+            md += `| ${name} | ${cells.join(" | ")} |\n`;
+          }
+          console.log(md);
+          if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
+          EOF
+          node t.mjs
