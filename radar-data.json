@@ -1,22 +1,22 @@
 {
-  "timestamp": "2026-12-12T03:06:20.903Z",
+  "timestamp": "2026-12-12T03:16:46.571Z",
   "balance": 10,
   "news": {
     "sentiment": "BEARISH",
     "bullScore": 3,
     "bearScore": 4,
     "headlines": [
-      "Here’s what happened in crypto today",
-      "US lawmaker moves to block CFTC’s prediction market framework",
-      "Bitcoin Slides Under $46K as Dollar Strength and Fed Rate Hikes Weigh on Crypto",
-      "&#39;I Don&#39;t Think He Should Be CEO&#39;: Lawmakers Rebuke Jensen Huang After Classified Hearing",
-      "Fed’s Waller says ‘DeFi crypto bros’ can’t escape the need for trust"
+      "إليك ما حدث في العملات المشفرة اليوم",
+      "يتحرك المشرع الأمريكي لمنع إطار سوق التنبؤ الخاص بـ CFTC",
+      "تنخفض عملة البيتكوين إلى أقل من 46 ألف دولار أمريكي حيث تؤثر قوة الدولار وارتفاع أسعار الفائدة الفيدرالية على العملات المشفرة",
+      "\"لا أعتقد أنه ينبغي أن يكون الرئيس التنفيذي\": المشرعون يوبخون جنسن هوانغ بعد جلسة استماع سرية",
+      "يقول والر من بنك الاحتياطي الفيدرالي إن \"إخوان التمويل اللامركزي\" لا يمكنهم الهروب من الحاجة إلى الثقة"
     ]
   },
   "signals": [
     {
       "coin": "BTCUSDT",
-      "price": "47444.27",
+      "price": "47432.39",
       "rsi": "45.0",
       "trendUp": false,
       "signal": "WAIT",
@@ -29,7 +29,7 @@
     },
     {
       "coin": "ETHUSDT",
-      "price": "1455.79",
+      "price": "1455.14",
       "rsi": "47.9",
       "trendUp": false,
       "signal": "WAIT",
@@ -42,7 +42,7 @@
     },
     {
       "coin": "SOLUSDT",
-      "price": "57.5400",
+      "price": "57.4700",
       "rsi": "41.1",
       "trendUp": false,
       "signal": "WAIT",
