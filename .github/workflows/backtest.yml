@@ -1,4 +1,4 @@
-name: Historical Backtest v7 (Trailing Stop)
+name: Historical Backtest v8 (Optimized Trend - $10)
 on:
   workflow_dispatch:
 jobs:
@@ -9,14 +9,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Run Backtester v7
+      - name: Run Backtester v8
         run: |
           cat > bt.mjs <<'EOF'
           import fs from "node:fs";
 
           const FEE_RATE = 0.0005; 
           const SLIPPAGE = 0.0002; 
-          const INITIAL_BALANCE = 1000;
+          const INITIAL_BALANCE = 10; // <--- تم التعديل هنا إلى 10 دولارات
           const RISK_PER_TRADE = 0.02; 
 
           async function fetchBinanceData(symbol, interval, targetCandles = 10000) {
@@ -55,23 +55,6 @@ jobs:
             }
             return atr;
           }
-          function calcRSI(data, period = 14) {
-            let rsi = new Array(data.length).fill(50);
-            let gains = 0, losses = 0;
-            for (let i = 1; i <= period; i++) {
-              let diff = data[i].close - data[i-1].close;
-              if (diff >= 0) gains += diff; else losses -= diff;
-            }
-            let avgGain = gains / period, avgLoss = losses / period;
-            rsi[period] = 100 - (100 / (1 + (avgGain / (avgLoss || 1))));
-            for (let i = period + 1; i < data.length; i++) {
-              let diff = data[i].close - data[i-1].close;
-              let gain = diff >= 0 ? diff : 0; let loss = diff < 0 ? -diff : 0;
-              avgGain = ((avgGain * (period - 1)) + gain) / period; avgLoss = ((avgLoss * (period - 1)) + loss) / period;
-              rsi[i] = 100 - (100 / (1 + (avgGain / (avgLoss || 1))));
-            }
-            return rsi;
-          }
           function calcADX(data, period = 14) {
             let adx = new Array(data.length).fill(0);
             let plusDM = [], minusDM = [], tr = [];
@@ -104,37 +87,35 @@ jobs:
             return adx;
           }
 
-          // محرك الاختبار مع الوقف المتحرك
-          function simulate(data, sma200, atr, rsi, adx, startIndex, endIndex, strategyName, entryConditionFn) {
+          function simulate(data, sma200, atr, adx, startIndex, endIndex, strategyName, entryConditionFn) {
             let balance = INITIAL_BALANCE, position = null, trades = [], maxBalance = balance, maxDrawdown = 0;
             
             for (let i = startIndex; i < endIndex - 1; i++) {
               if (position) {
-                // 1. فحص الهدف
                 if (data[i].high >= position.tp) {
                   const pnl = (position.tp - position.entry) * position.size;
                   const fees = (position.tp * position.size * FEE_RATE) + (position.entry * position.size * FEE_RATE);
                   balance += (pnl - fees); trades.push({ type: 'WIN', pnl: pnl - fees }); position = null;
                 } 
-                // 2. فحص وقف الخسارة (المتحرك أو الأصلي)
                 else if (data[i].low <= position.sl) {
                   const pnl = (position.sl - position.entry) * position.size;
                   const fees = (position.sl * position.size * FEE_RATE) + (position.entry * position.size * FEE_RATE);
                   balance += (pnl - fees); trades.push({ type: 'LOSS', pnl: pnl - fees }); position = null;
                 }
-                // 3. تحديث الوقف المتحرك (إذا تحرك السعر لصالحنا بمقدار 1 ATR)
-                else if (!position.trailed && data[i].high >= position.entry + (atr[i] * 1.0)) {
-                   position.sl = position.entry; // نقل الوقف لنقطة الدخول (Break-even)
-                   position.trailed = true;
+                else {
+                   const newSl = data[i].close - (atr[i] * 2.0);
+                   if (newSl > position.sl) {
+                       position.sl = newSl; 
+                   }
                 }
               }
 
               if (!position && entryConditionFn(i)) {
                 const entryPrice = data[i + 1].open * (1 + SLIPPAGE);
-                const sl = entryPrice - (atr[i] * 1.5); 
-                const tp = entryPrice + (atr[i] * 4.0); // زيادة الهدف إلى 4 ATR لتعويض الوقف المتحرك
+                const sl = entryPrice - (atr[i] * 2.0); 
+                const tp = entryPrice + (atr[i] * 3.0); 
                 const size = (balance * RISK_PER_TRADE) / (entryPrice - sl);
-                position = { entry: entryPrice, sl: sl, tp: tp, size: size, trailed: false };
+                position = { entry: entryPrice, sl: sl, tp: tp, size: size };
               }
               if (balance > maxBalance) maxBalance = balance;
               const currentDD = ((maxBalance - balance) / maxBalance) * 100;
@@ -150,35 +131,26 @@ jobs:
           }
 
           async function runBacktest() {
-            const timeframes = ["30m", "4h"];
             const coins = ["BTCUSDT", "ETHUSDT", "SOLUSDT"];
-            let md = `### 📊 نتائج الاختبار V7 (مع الوقف المتحرك - Trailing Stop)\n\n`;
-            md += `*تمت إضافة ميزة نقل وقف الخسارة لنقطة الدخول بعد ربح 1 ATR، وزيادة الهدف إلى 4 ATR.*\n\n`;
+            let md = `### 📊 نتائج الاختبار V8 (رصيد 10$ - 4H)\n\n`;
 
-            for (let tf of timeframes) {
-              md += `## ⏱️ الفريم الزمني: ${tf}\n\n`;
-              for (let coin of coins) {
-                const data = await fetchBinanceData(coin, tf, 10000);
-                if (data.length < 300) continue;
-                const sma200 = calcSMA(data, 200), atr = calcATR(data, 14), rsi = calcRSI(data, 14), adx = calcADX(data, 14);
-                const mid = Math.floor(data.length / 2);
+            for (let coin of coins) {
+              const data = await fetchBinanceData(coin, "4h", 10000);
+              if (data.length < 300) continue;
+              const sma200 = calcSMA(data, 200), atr = calcATR(data, 14), adx = calcADX(data, 14);
+              const mid = Math.floor(data.length / 2);
 
-                const trendCond = (i) => data[i].close > sma200[i] && adx[i] > 20 && data[i].close > Math.max(...data.slice(i - 20, i).map(d => d.high));
-                const revCond = (i) => adx[i] < 25 && rsi[i] < 35;
+              const trendCond = (i) => data[i].close > sma200[i] && adx[i] > 20 && data[i].close > Math.max(...data.slice(i - 20, i).map(d => d.high));
 
-                const r1_in = simulate(data, sma200, atr, rsi, adx, 200, mid, "ترند (تدريب)", trendCond);
-                const r1_out = simulate(data, sma200, atr, rsi, adx, mid, data.length, "ترند (اختبار)", trendCond);
-                
-                const r2_in = simulate(data, sma200, atr, rsi, adx, 200, mid, "ارتداد (تدريب)", revCond);
-                const r2_out = simulate(data, sma200, atr, rsi, adx, mid, data.length, "ارتداد (اختبار)", revCond);
+              const r1_in = simulate(data, sma200, atr, adx, 200, mid, "ترند (تدريب)", trendCond);
+              const r1_out = simulate(data, sma200, atr, adx, mid, data.length, "ترند (اختبار)", trendCond);
 
-                md += `#### 🪙 ${coin}\n`;
-                md += `| الاستراتيجية | الرصيد | الصفقات | النجاح | معامل الربح | الهبوط |\n|---|---|---|---|---|---|\n`;
-                [r1_in, r1_out, r2_in, r2_out].forEach(r => {
-                  md += `| ${r.name} | $${r.balance.toFixed(2)} | ${r.total} | ${r.winRate.toFixed(1)}% | ${r.profitFactor.toFixed(2)} | ${r.maxDrawdown.toFixed(1)}% |\n`;
-                });
-                md += `\n`;
-              }
+              md += `#### 🪙 ${coin} (عدد الشموع: ${data.length})\n`;
+              md += `| الاستراتيجية | الرصيد | الصفقات | النجاح | معامل الربح | الهبوط |\n|---|---|---|---|---|---|\n`;
+              [r1_in, r1_out].forEach(r => {
+                md += `| ${r.name} | $${r.balance.toFixed(2)} | ${r.total} | ${r.winRate.toFixed(1)}% | ${r.profitFactor.toFixed(2)} | ${r.maxDrawdown.toFixed(1)}% |\n`;
+              });
+              md += `\n`;
             }
             console.log(md);
             if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
