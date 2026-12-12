@@ -11,7 +11,7 @@ concurrency:
 jobs:
   radar:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: write
     steps:
@@ -26,10 +26,9 @@ jobs:
 
           const COINS = ["BTCUSDT", "ETHUSDT", "SOLUSDT"];
           const BALANCE = 10;
-          const RISK_ALLOCATION = 0.50; // مبلغ الصفقة = $5.00
-          const FEE_RATE = 0.001; // رسوم باينانس الفورية 0.1%
+          const RISK_ALLOCATION = 0.50; 
+          const FEE_RATE = 0.001; 
 
-          // 10 منصات إخبارية عالمية (RSS Feeds)
           const NEWS_FEEDS = [
             "https://cointelegraph.com/rss",
             "https://www.coindesk.com/arc/outboundfeeds/rss/",
@@ -43,17 +42,32 @@ jobs:
             "https://bitcoinmagazine.com/.rss/full/"
           ];
 
+          // دالة لتنظيف رموز HTML
+          function cleanHtml(text) {
+            return text.replace(/&#(\d+);/g, (match, dec) => String.fromCharCode(dec))
+                       .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+                       .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&apos;/g, "'");
+          }
+
+          // دالة الترجمة المجانية (Google Translate)
+          async function translateText(text) {
+            try {
+              const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ar&dt=t&q=${encodeURIComponent(text)}`;
+              const res = await fetch(url);
+              const json = await res.json();
+              return json[0].map(item => item[0]).join('');
+            } catch (e) {
+              return text; // في حال فشلت الترجمة، يعيد النص الإنجليزي
+            }
+          }
+
           async function fetchBinanceData(symbol, interval = "4h", limit = 500) {
             const url = `https://data-api.binance.vision/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`;
             const res = await fetch(url);
             if (!res.ok) throw new Error(`Binance API error (${res.status}) for ${symbol}`);
             const json = await res.json();
             return json.map(d => ({
-              open: parseFloat(d[1]),
-              high: parseFloat(d[2]),
-              low: parseFloat(d[3]),
-              close: parseFloat(d[4]),
-              closeTime: d[6]
+              open: parseFloat(d[1]), high: parseFloat(d[2]), low: parseFloat(d[3]), close: parseFloat(d[4]), closeTime: d[6]
             }));
           }
 
@@ -66,59 +80,37 @@ jobs:
           function calcSMA(data, period) {
             const sma = new Array(data.length).fill(0);
             for (let i = period - 1; i < data.length; i++) {
-              let sum = 0;
-              for (let j = 0; j < period; j++) sum += data[i - j].close;
-              sma[i] = sum / period;
-            }
-            return sma;
+              let sum = 0; for (let j = 0; j < period; j++) sum += data[i - j].close; sma[i] = sum / period;
+            } return sma;
           }
           function calcEMA(data, period) {
-            const ema = new Array(data.length).fill(0);
-            if (data.length < period) return ema;
-            let sum = 0;
-            for (let i = 0; i < period; i++) sum += data[i].close;
-            ema[period - 1] = sum / period;
+            const ema = new Array(data.length).fill(0); if (data.length < period) return ema;
+            let sum = 0; for (let i = 0; i < period; i++) sum += data[i].close; ema[period - 1] = sum / period;
             const k = 2 / (period + 1);
-            for (let i = period; i < data.length; i++) {
-              ema[i] = (data[i].close * k) + (ema[i - 1] * (1 - k));
-            }
+            for (let i = period; i < data.length; i++) ema[i] = (data[i].close * k) + (ema[i - 1] * (1 - k));
             return ema;
           }
           function calcATR(data, period = 14) {
-            const atr = new Array(data.length).fill(0);
-            const tr = [];
-            for (let i = 1; i < data.length; i++) {
-              tr.push(Math.max(data[i].high - data[i].low, Math.abs(data[i].high - data[i - 1].close), Math.abs(data[i].low - data[i - 1].close)));
-            }
+            const atr = new Array(data.length).fill(0); const tr = [];
+            for (let i = 1; i < data.length; i++) tr.push(Math.max(data[i].high - data[i].low, Math.abs(data[i].high - data[i - 1].close), Math.abs(data[i].low - data[i - 1].close)));
             for (let i = period; i < data.length; i++) {
-              let sum = 0;
-              for (let j = 0; j < period; j++) sum += tr[i - j - 1];
-              atr[i] = sum / period;
-            }
-            return atr;
+              let sum = 0; for (let j = 0; j < period; j++) sum += tr[i - j - 1]; atr[i] = sum / period;
+            } return atr;
           }
           function calcRSI(data, period = 14) {
-            const rsi = new Array(data.length).fill(50);
-            let gains = 0, losses = 0;
+            const rsi = new Array(data.length).fill(50); let gains = 0, losses = 0;
             for (let i = 1; i <= period; i++) {
-              const diff = data[i].close - data[i - 1].close;
-              if (diff >= 0) gains += diff; else losses -= diff;
+              const diff = data[i].close - data[i - 1].close; if (diff >= 0) gains += diff; else losses -= diff;
             }
-            let avgGain = gains / period;
-            let avgLoss = losses / period;
+            let avgGain = gains / period; let avgLoss = losses / period;
             rsi[period] = avgLoss === 0 ? 100 : 100 - (100 / (1 + (avgGain / avgLoss)));
             for (let i = period + 1; i < data.length; i++) {
-              const diff = data[i].close - data[i - 1].close;
-              const gain = diff >= 0 ? diff : 0;
-              const loss = diff < 0 ? -diff : 0;
-              avgGain = ((avgGain * (period - 1)) + gain) / period;
-              avgLoss = ((avgLoss * (period - 1)) + loss) / period;
+              const diff = data[i].close - data[i - 1].close; const gain = diff >= 0 ? diff : 0; const loss = diff < 0 ? -diff : 0;
+              avgGain = ((avgGain * (period - 1)) + gain) / period; avgLoss = ((avgLoss * (period - 1)) + loss) / period;
               rsi[i] = avgLoss === 0 ? 100 : 100 - (100 / (1 + (avgGain / avgLoss)));
-            }
-            return rsi;
+            } return rsi;
           }
 
-          // --- دالة تحليل الأخبار (استخراج العناوين الحقيقية) ---
           async function fetchNewsSentiment() {
             try {
               let allTitles = [];
@@ -127,21 +119,26 @@ jobs:
                   const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
                   if (!res.ok) return [];
                   const xml = await res.text();
-                  // استخراج عناوين المقالات فقط (تجاهل اسم القناة) 
                   const matches = [...xml.matchAll(/<item>[\s\S]*?<title>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?<\/title>/g)];
-                  return matches.map(m => m[1]).filter(t => t && t.length > 15).slice(0, 2); // أفضل عنوانين من كل منصة
+                  return matches.map(m => m[1]).filter(t => t && t.length > 15).slice(0, 2); 
                 } catch (e) { return []; }
               });
 
               const results = await Promise.all(fetchPromises);
               results.forEach(titles => { allTitles = allTitles.concat(titles); });
 
-              // إزالة التكرار وأخذ أفضل 5 أخبار للعرض
               const uniqueTitles = [...new Set(allTitles)];
-              const displayHeadlines = uniqueTitles.slice(0, 5);
+              const cleanTitles = uniqueTitles.slice(0, 5).map(t => cleanHtml(t));
+              
+              // ترجمة العناوين إلى العربية
+              console.log("جاري ترجمة الأخبار...");
+              const translatedHeadlines = [];
+              for (const title of cleanTitles) {
+                const translated = await translateText(title);
+                translatedHeadlines.push(translated);
+              }
 
               const lowerText = uniqueTitles.join(" ").toLowerCase();
-
               const bullWords = ["surge", "jump", "rally", "bull", "high", "approve", "gain", "rise", "adopt", "etf", "buy", "soar", "breakout", "ath", "partnership", "integration", "launch", "upgrade", "inflow", "bullish", "pump", "recover", "support", "win", "green", "optimistic", "accumulate", "halving", "mainnet", "listing", "record", "boom", "positive", "growth"];
               const bearWords = ["drop", "fall", "crash", "bear", "low", "ban", "hack", "sell", "fear", "plunge", "lawsuit", "risk", "dump", "plummet", "tumble", "slump", "decline", "dip", "bloodbath", "liquidation", "outflow", "bearish", "panic", "fud", "scam", "fraud", "exploit", "vulnerability", "stolen", "bankrupt", "insolvency", "sec", "regulation", "crackdown", "investigation", "sell-off", "warning", "delay", "reject", "deny", "restrict", "fine", "penalty", "negative", "collapse", "sink"];
 
@@ -153,12 +150,7 @@ jobs:
               if (bullCount > bearCount) sentiment = "BULLISH";
               if (bearCount > bullCount) sentiment = "BEARISH";
 
-              return {
-                sentiment,
-                bullScore: bullCount,
-                bearScore: bearCount,
-                headlines: displayHeadlines // الآن هي عبارة عن مصفوفة (Array) من العناوين
-              };
+              return { sentiment, bullScore: bullCount, bearScore: bearCount, headlines: translatedHeadlines };
             } catch (e) {
               return { sentiment: "NEUTRAL", bullScore: 0, bearScore: 0, headlines: ["تعذر تحميل الأخبار"] };
             }
@@ -173,16 +165,9 @@ jobs:
                 const data = await fetchBinanceData(coin, "4h", 500);
                 if (data.length < 205) continue;
 
-                const sma200 = calcSMA(data, 200);
-                const ema20 = calcEMA(data, 20);
-                const ema50 = calcEMA(data, 50);
-                const atr = calcATR(data, 14);
-                const rsi = calcRSI(data, 14);
-
-                const now = Date.now();
-                const i = data[data.length - 1].closeTime < now ? data.length - 1 : data.length - 2;
-                const livePrice = data[data.length - 1].close;
-                const closedPrice = data[i].close;
+                const sma200 = calcSMA(data, 200); const ema20 = calcEMA(data, 20); const ema50 = calcEMA(data, 50); const atr = calcATR(data, 14); const rsi = calcRSI(data, 14);
+                const now = Date.now(); const i = data[data.length - 1].closeTime < now ? data.length - 1 : data.length - 2;
+                const livePrice = data[data.length - 1].close; const closedPrice = data[i].close;
 
                 let signal = "WAIT", entry = 0, sl = 0, tp = 0, size = 0;
                 const tradeAmount = BALANCE * RISK_ALLOCATION;
@@ -193,30 +178,21 @@ jobs:
                 const isPriceNearClose = Math.abs(livePrice - closedPrice) <= (atr[i] * 0.5);
 
                 if (crossUp && isTrendUp && isRsiGood && atr[i] > 0 && isNewsGood && isPriceNearClose) {
-                  entry = livePrice;
-                  sl = entry - (atr[i] * 1.5);
-                  tp = entry + (atr[i] * 3.0);
-                  if (sl > 0 && tp > entry) {
-                    signal = "BUY_SPOT";
-                    size = (tradeAmount / entry) * (1 - FEE_RATE);
-                  }
+                  entry = livePrice; sl = entry - (atr[i] * 1.5); tp = entry + (atr[i] * 3.0);
+                  if (sl > 0 && tp > entry) { signal = "BUY_SPOT"; size = (tradeAmount / entry) * (1 - FEE_RATE); }
                 }
 
                 output.signals.push({
                   coin, price: formatPrice(livePrice), rsi: rsi[i].toFixed(1), trendUp: isTrendUp, signal,
                   orderUsdt: signal === "BUY_SPOT" ? tradeAmount.toFixed(2) : null,
-                  entry: signal === "BUY_SPOT" ? formatPrice(entry) : null,
-                  sl: signal === "BUY_SPOT" ? formatPrice(sl) : null,
-                  tp: signal === "BUY_SPOT" ? formatPrice(tp) : null,
-                  sizeAfterFee: signal === "BUY_SPOT" ? size.toFixed(6) : null,
+                  entry: signal === "BUY_SPOT" ? formatPrice(entry) : null, sl: signal === "BUY_SPOT" ? formatPrice(sl) : null,
+                  tp: signal === "BUY_SPOT" ? formatPrice(tp) : null, sizeAfterFee: signal === "BUY_SPOT" ? size.toFixed(6) : null,
                   action: signal === "BUY_SPOT" ? `اشترِ بـ $${tradeAmount.toFixed(2)}` : "انتظر"
                 });
-              } catch (err) {
-                output.signals.push({ coin, signal: "ERROR", error: err.message });
-              }
+              } catch (err) { output.signals.push({ coin, signal: "ERROR", error: err.message }); }
             }
             fs.writeFileSync("radar-data.json", JSON.stringify(output, null, 2));
-            console.log("✅ تم تحديث الرادار مع العناوين الحقيقية!");
+            console.log("✅ تم تحديث الرادار مع ترجمة الأخبار!");
           }
 
           runLiveBot().catch(err => { console.error(err); process.exit(1); });
@@ -228,7 +204,7 @@ jobs:
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add radar-data.json
           if ! git diff --staged --quiet; then
-            git commit -m "Update Radar with Real Headlines"
+            git commit -m "Update Radar with Translated Headlines"
             git push
           else
             echo "No changes to commit"
