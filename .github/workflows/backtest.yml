@@ -1,4 +1,4 @@
-name: Historical Backtest v8 (Optimized Trend - $10)
+name: Historical Backtest v9 (Grid Search Optimizer)
 on:
   workflow_dispatch:
 jobs:
@@ -9,17 +9,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Run Backtester v8
+      - name: Run Optimizer
         run: |
           cat > bt.mjs <<'EOF'
           import fs from "node:fs";
 
           const FEE_RATE = 0.0005; 
           const SLIPPAGE = 0.0002; 
-          const INITIAL_BALANCE = 10; // <--- تم التعديل هنا إلى 10 دولارات
+          const INITIAL_BALANCE = 10; 
           const RISK_PER_TRADE = 0.02; 
 
-          async function fetchBinanceData(symbol, interval, targetCandles = 10000) {
+          async function fetchBinanceData(symbol, interval = "4h", targetCandles = 10000) {
             let allData = [];
             let endTime = Date.now();
             while (allData.length < targetCandles) {
@@ -29,7 +29,7 @@ jobs:
               if (!Array.isArray(json) || json.length === 0) break;
               allData = [...json, ...allData];
               endTime = json[0][0] - 1;
-              await new Promise(r => setTimeout(r, 150)); 
+              await new Promise(r => setTimeout(r, 100)); 
             }
             return allData.map(d => ({
               open: parseFloat(d[1]), high: parseFloat(d[2]), low: parseFloat(d[3]), close: parseFloat(d[4])
@@ -87,7 +87,7 @@ jobs:
             return adx;
           }
 
-          function simulate(data, sma200, atr, adx, startIndex, endIndex, strategyName, entryConditionFn) {
+          function simulate(data, sma200, atr, adx, startIndex, endIndex, slMultiplier, tpMultiplier, trailMultiplier, entryConditionFn) {
             let balance = INITIAL_BALANCE, position = null, trades = [], maxBalance = balance, maxDrawdown = 0;
             
             for (let i = startIndex; i < endIndex - 1; i++) {
@@ -103,8 +103,9 @@ jobs:
                   balance += (pnl - fees); trades.push({ type: 'LOSS', pnl: pnl - fees }); position = null;
                 }
                 else {
-                   const newSl = data[i].close - (atr[i] * 2.0);
-                   if (newSl > position.sl) {
+                   // Trailing stop logic
+                   const newSl = data[i].close - (atr[i] * trailMultiplier);
+                   if (newSl > position.sl && newSl > position.entry) { // Only trail if in profit
                        position.sl = newSl; 
                    }
                 }
@@ -112,8 +113,8 @@ jobs:
 
               if (!position && entryConditionFn(i)) {
                 const entryPrice = data[i + 1].open * (1 + SLIPPAGE);
-                const sl = entryPrice - (atr[i] * 2.0); 
-                const tp = entryPrice + (atr[i] * 3.0); 
+                const sl = entryPrice - (atr[i] * slMultiplier); 
+                const tp = entryPrice + (atr[i] * tpMultiplier); 
                 const size = (balance * RISK_PER_TRADE) / (entryPrice - sl);
                 position = { entry: entryPrice, sl: sl, tp: tp, size: size };
               }
@@ -127,12 +128,13 @@ jobs:
             const grossProfit = trades.filter(t => t.pnl > 0).reduce((a, b) => a + b.pnl, 0);
             const grossLoss = Math.abs(trades.filter(t => t.pnl < 0).reduce((a, b) => a + b.pnl, 0));
             const profitFactor = grossLoss > 0 ? (grossProfit / grossLoss) : (grossProfit > 0 ? 99 : 0);
-            return { name: strategyName, balance, total, winRate, profitFactor, maxDrawdown };
+            return { balance, total, winRate, profitFactor, maxDrawdown };
           }
 
           async function runBacktest() {
             const coins = ["BTCUSDT", "ETHUSDT", "SOLUSDT"];
-            let md = `### 📊 نتائج الاختبار V8 (رصيد 10$ - 4H)\n\n`;
+            let md = `### 🧬 نتائج المحسن الآلي V9 (Grid Search - 36 استراتيجية)\n\n`;
+            md += `*تم اختبار 36 توليفة (SL, TP, Trailing). سنعرض أفضل 3 في التدريب، ونرى كيف أداؤهم في الاختبار المخفي.*\n\n`;
 
             for (let coin of coins) {
               const data = await fetchBinanceData(coin, "4h", 10000);
@@ -142,14 +144,32 @@ jobs:
 
               const trendCond = (i) => data[i].close > sma200[i] && adx[i] > 20 && data[i].close > Math.max(...data.slice(i - 20, i).map(d => d.high));
 
-              const r1_in = simulate(data, sma200, atr, adx, 200, mid, "ترند (تدريب)", trendCond);
-              const r1_out = simulate(data, sma200, atr, adx, mid, data.length, "ترند (اختبار)", trendCond);
+              let results = [];
+              // Grid Search for SL, TP, Trailing
+              for (let sl = 1.5; sl <= 3.0; sl += 0.5) {
+                for (let tp = 2.0; tp <= 5.0; tp += 1.0) {
+                  for (let tr = 1.0; tr <= 3.0; tr += 0.5) {
+                    const res = simulate(data, sma200, atr, adx, 200, mid, sl, tp, tr, trendCond);
+                    if (res.total > 20) { // Require minimum trades
+                      results.push({ sl, tp, tr, ...res });
+                    }
+                  }
+                }
+              }
 
-              md += `#### 🪙 ${coin} (عدد الشموع: ${data.length})\n`;
-              md += `| الاستراتيجية | الرصيد | الصفقات | النجاح | معامل الربح | الهبوط |\n|---|---|---|---|---|---|\n`;
-              [r1_in, r1_out].forEach(r => {
-                md += `| ${r.name} | $${r.balance.toFixed(2)} | ${r.total} | ${r.winRate.toFixed(1)}% | ${r.profitFactor.toFixed(2)} | ${r.maxDrawdown.toFixed(1)}% |\n`;
-              });
+              // Sort by Balance in Training
+              results.sort((a, b) => b.balance - a.balance);
+              const top3 = results.slice(0, 3);
+
+              md += `#### 🪙 ${coin}\n`;
+              md += `**أفضل 3 استراتيجيات في التدريب:**\n`;
+              md += `| SL | TP | Trail | رصيد التدريب | صفقات | رصيد الاختبار المخفي | PF الاختبار |\n|---|---|---|---|---|---|---|\n`;
+              
+              for (let r of top3) {
+                // Test the top strategy on Out-of-Sample data
+                const testRes = simulate(data, sma200, atr, adx, mid, data.length, r.sl, r.tp, r.tr, trendCond);
+                md += `| ${r.sl} ATR | ${r.tp} ATR | ${r.tr} ATR | $${r.balance.toFixed(2)} | ${r.total} | $${testRes.balance.toFixed(2)} | ${testRes.profitFactor.toFixed(2)} |\n`;
+              }
               md += `\n`;
             }
             console.log(md);
