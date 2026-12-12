@@ -2,7 +2,7 @@ name: Live Spot Radar ($10 Balance - 50% Size)
 on:
   workflow_dispatch:
   schedule:
-    - cron: "1 */4 * * *" # يعمل تلقائياً كل 4 ساعات
+    - cron: "1 */4 * * *" # يعمل تلقائياً بعد إغلاق كل شمعة 4 ساعات بدقيقة
 
 concurrency:
   group: live-spot-radar
@@ -28,6 +28,20 @@ jobs:
           const BALANCE = 10;
           const RISK_ALLOCATION = 0.50; // مبلغ الصفقة = $5.00
           const FEE_RATE = 0.001; // رسوم باينانس الفورية 0.1%
+
+          // 10 منصات إخبارية عالمية (RSS Feeds)
+          const NEWS_FEEDS = [
+            "https://cointelegraph.com/rss",
+            "https://www.coindesk.com/arc/outboundfeeds/rss/",
+            "https://decrypt.co/feed",
+            "https://www.theblock.co/rss.xml",
+            "https://www.newsbtc.com/feed/",
+            "https://cryptopotato.com/feed/",
+            "https://beincrypto.com/feed/",
+            "https://coingape.com/feed/",
+            "https://ambcrypto.com/feed/",
+            "https://bitcoinmagazine.com/.rss/full/"
+          ];
 
           async function fetchBinanceData(symbol, interval = "4h", limit = 500) {
             const url = `https://data-api.binance.vision/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`;
@@ -111,16 +125,31 @@ jobs:
             return rsi;
           }
 
-          // --- دالة تحليل الأخبار الذكية (مطابقة دقيقة للكلمات الكاملة) ---
+          // --- دالة تحليل الأخبار من 10 منصات عالمية ---
           async function fetchNewsSentiment() {
             try {
-              const res = await fetch("https://min-api.cryptocompare.com/data/v2/news/?lang=EN&limit=10");
-              if (!res.ok) throw new Error(`News API error (${res.status})`);
-              const json = await res.json();
-              if (!Array.isArray(json?.Data)) throw new Error("Invalid news payload");
+              let allTitles = [];
+              
+              // جلب الأخبار من كل المنصات في نفس الوقت
+              const fetchPromises = NEWS_FEEDS.map(async (url) => {
+                try {
+                  const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+                  if (!res.ok) return [];
+                  const xml = await res.text();
+                  // استخراج العناوين باستخدام Regex من ملفات RSS XML
+                  const matches = [...xml.matchAll(/<title><!\[CDATA\[(.*?)\]\]><\/title>|<title>(.*?)<\/title>/g)];
+                  return matches.map(m => m[1] || m[2]).filter(t => t && !t.toLowerCase().includes("rss") && !t.toLowerCase().includes("feed"));
+                } catch (e) {
+                  return [];
+                }
+              });
 
-              const titles = json.Data.slice(0, 10).map(n => n.title || "");
-              const headlines = titles.join(" | ");
+              const results = await Promise.all(fetchPromises);
+              results.forEach(titles => { allTitles = allTitles.concat(titles); });
+
+              // تنظيف العناوين وأخذ عينة (حتى لا تصبح الرسالة طويلة جداً)
+              const headlines = allTitles.slice(0, 30).join(" | ");
+              const lowerText = headlines.toLowerCase();
 
               const bullWords = [
                 "surge", "jump", "rally", "bull", "high", "approve", "gain", "rise", "adopt",
@@ -144,10 +173,8 @@ jobs:
               let bullCount = 0;
               let bearCount = 0;
 
-              for (const title of titles) {
-                for (const rx of bullRegexes) if (rx.test(title)) bullCount++;
-                for (const rx of bearRegexes) if (rx.test(title)) bearCount++;
-              }
+              bullRegexes.forEach(rx => { if (rx.test(lowerText)) bullCount++; });
+              bearRegexes.forEach(rx => { if (rx.test(lowerText)) bearCount++; });
 
               let sentiment = "NEUTRAL";
               if (bullCount > bearCount) sentiment = "BULLISH";
@@ -157,6 +184,7 @@ jobs:
                 sentiment,
                 bullScore: bullCount,
                 bearScore: bearCount,
+                totalNewsFetched: allTitles.length,
                 headlines: headlines.substring(0, 120) + "..."
               };
             } catch (e) {
@@ -198,7 +226,6 @@ jobs:
                 const crossUp = ema20[i - 1] <= ema50[i - 1] && ema20[i] > ema50[i];
                 const isTrendUp = closedPrice > sma200[i];
                 const isRsiGood = rsi[i] >= 50 && rsi[i] <= 70;
-                // حماية من تأخر الـ Cron: تجاهل الإشارة إذا تحرك السعر كثيراً بعد إغلاق الشمعة
                 const isPriceNearClose = Math.abs(livePrice - closedPrice) <= (atr[i] * 0.5);
 
                 if (crossUp && isTrendUp && isRsiGood && atr[i] > 0 && isNewsGood && isPriceNearClose) {
@@ -208,7 +235,6 @@ jobs:
 
                   if (sl > 0 && tp > entry) {
                     signal = "BUY_SPOT";
-                    // حساب الكمية بقيمة $5.00 كاملة حتى تقبلها باينانس (الرسوم تُخصم تلقائياً من العملة المشتراة)
                     size = (tradeAmount / entry) * (1 - FEE_RATE);
                   }
                 }
@@ -225,7 +251,7 @@ jobs:
                   tp: signal === "BUY_SPOT" ? formatPrice(tp) : null,
                   sizeAfterFee: signal === "BUY_SPOT" ? size.toFixed(6) : null,
                   action: signal === "BUY_SPOT"
-                    ? `اذهب إلى باينانس Spot واشترِ بإجمالي $${tradeAmount.toFixed(2)} USDT (Market أو Limit عند ${formatPrice(entry)})، وضع SL و TP`
+                    ? `اذهب إلى باينانس Spot واشترِ بإجمالي $${tradeAmount.toFixed(2)} USDT، وضع SL و TP`
                     : "انتظر"
                 });
               } catch (err) {
@@ -234,7 +260,7 @@ jobs:
             }
 
             fs.writeFileSync("radar-data.json", JSON.stringify(output, null, 2));
-            console.log("✅ تم تحديث الرادار مع الأخبار!");
+            console.log("✅ تم تحديث الرادار مع الأخبار من 10 منصات!");
           }
 
           runLiveBot().catch(err => {
@@ -249,7 +275,7 @@ jobs:
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add radar-data.json
           if ! git diff --staged --quiet; then
-            git commit -m "Update Live Radar Data with News"
+            git commit -m "Update Live Radar Data with Global News"
             git push
           else
             echo "No changes to commit"
