@@ -72,7 +72,6 @@ jobs:
             }
             return sma;
           }
-
           function calcEMA(data, period) {
             const ema = new Array(data.length).fill(0);
             if (data.length < period) return ema;
@@ -85,16 +84,11 @@ jobs:
             }
             return ema;
           }
-
           function calcATR(data, period = 14) {
             const atr = new Array(data.length).fill(0);
             const tr = [];
             for (let i = 1; i < data.length; i++) {
-              tr.push(Math.max(
-                data[i].high - data[i].low,
-                Math.abs(data[i].high - data[i - 1].close),
-                Math.abs(data[i].low - data[i - 1].close)
-              ));
+              tr.push(Math.max(data[i].high - data[i].low, Math.abs(data[i].high - data[i - 1].close), Math.abs(data[i].low - data[i - 1].close)));
             }
             for (let i = period; i < data.length; i++) {
               let sum = 0;
@@ -103,7 +97,6 @@ jobs:
             }
             return atr;
           }
-
           function calcRSI(data, period = 14) {
             const rsi = new Array(data.length).fill(50);
             let gains = 0, losses = 0;
@@ -125,56 +118,36 @@ jobs:
             return rsi;
           }
 
-          // --- دالة تحليل الأخبار من 10 منصات عالمية ---
+          // --- دالة تحليل الأخبار (استخراج العناوين الحقيقية) ---
           async function fetchNewsSentiment() {
             try {
               let allTitles = [];
-              
-              // جلب الأخبار من كل المنصات في نفس الوقت
               const fetchPromises = NEWS_FEEDS.map(async (url) => {
                 try {
                   const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
                   if (!res.ok) return [];
                   const xml = await res.text();
-                  // استخراج العناوين باستخدام Regex من ملفات RSS XML
-                  const matches = [...xml.matchAll(/<title><!\[CDATA\[(.*?)\]\]><\/title>|<title>(.*?)<\/title>/g)];
-                  return matches.map(m => m[1] || m[2]).filter(t => t && !t.toLowerCase().includes("rss") && !t.toLowerCase().includes("feed"));
-                } catch (e) {
-                  return [];
-                }
+                  // استخراج عناوين المقالات فقط (تجاهل اسم القناة) 
+                  const matches = [...xml.matchAll(/<item>[\s\S]*?<title>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?<\/title>/g)];
+                  return matches.map(m => m[1]).filter(t => t && t.length > 15).slice(0, 2); // أفضل عنوانين من كل منصة
+                } catch (e) { return []; }
               });
 
               const results = await Promise.all(fetchPromises);
               results.forEach(titles => { allTitles = allTitles.concat(titles); });
 
-              // تنظيف العناوين وأخذ عينة (حتى لا تصبح الرسالة طويلة جداً)
-              const headlines = allTitles.slice(0, 30).join(" | ");
-              const lowerText = headlines.toLowerCase();
+              // إزالة التكرار وأخذ أفضل 5 أخبار للعرض
+              const uniqueTitles = [...new Set(allTitles)];
+              const displayHeadlines = uniqueTitles.slice(0, 5);
 
-              const bullWords = [
-                "surge", "jump", "rally", "bull", "high", "approve", "gain", "rise", "adopt",
-                "etf", "buy", "soar", "breakout", "ath", "all-time high", "partnership",
-                "integration", "launch", "upgrade", "inflow", "bullish", "pump", "recover",
-                "recovery", "support", "win", "green", "optimistic", "accumulate", "whale buying",
-                "halving", "mainnet", "listing", "record", "boom", "skyrocket", "positive", "growth"
-              ];
-              const bearWords = [
-                "drop", "fall", "crash", "bear", "low", "ban", "hack", "sell", "fear", "plunge",
-                "lawsuit", "risk", "dump", "plummet", "tumble", "slump", "decline", "dip",
-                "bloodbath", "liquidation", "outflow", "bearish", "panic", "fud", "scam", "fraud",
-                "exploit", "vulnerability", "stolen", "bankrupt", "insolvency", "sec", "regulation",
-                "crackdown", "investigation", "sell-off", "warning", "delay", "reject", "deny",
-                "restrict", "fine", "penalty", "negative", "collapse", "sink"
-              ];
+              const lowerText = uniqueTitles.join(" ").toLowerCase();
 
-              const bullRegexes = bullWords.map(w => new RegExp(`\\b${w}\\b`, "i"));
-              const bearRegexes = bearWords.map(w => new RegExp(`\\b${w}\\b`, "i"));
+              const bullWords = ["surge", "jump", "rally", "bull", "high", "approve", "gain", "rise", "adopt", "etf", "buy", "soar", "breakout", "ath", "partnership", "integration", "launch", "upgrade", "inflow", "bullish", "pump", "recover", "support", "win", "green", "optimistic", "accumulate", "halving", "mainnet", "listing", "record", "boom", "positive", "growth"];
+              const bearWords = ["drop", "fall", "crash", "bear", "low", "ban", "hack", "sell", "fear", "plunge", "lawsuit", "risk", "dump", "plummet", "tumble", "slump", "decline", "dip", "bloodbath", "liquidation", "outflow", "bearish", "panic", "fud", "scam", "fraud", "exploit", "vulnerability", "stolen", "bankrupt", "insolvency", "sec", "regulation", "crackdown", "investigation", "sell-off", "warning", "delay", "reject", "deny", "restrict", "fine", "penalty", "negative", "collapse", "sink"];
 
-              let bullCount = 0;
-              let bearCount = 0;
-
-              bullRegexes.forEach(rx => { if (rx.test(lowerText)) bullCount++; });
-              bearRegexes.forEach(rx => { if (rx.test(lowerText)) bearCount++; });
+              let bullCount = 0, bearCount = 0;
+              bullWords.forEach(w => { if (lowerText.includes(w)) bullCount++; });
+              bearWords.forEach(w => { if (lowerText.includes(w)) bearCount++; });
 
               let sentiment = "NEUTRAL";
               if (bullCount > bearCount) sentiment = "BULLISH";
@@ -184,22 +157,15 @@ jobs:
                 sentiment,
                 bullScore: bullCount,
                 bearScore: bearCount,
-                totalNewsFetched: allTitles.length,
-                headlines: headlines.substring(0, 120) + "..."
+                headlines: displayHeadlines // الآن هي عبارة عن مصفوفة (Array) من العناوين
               };
             } catch (e) {
-              return { sentiment: "NEUTRAL", bullScore: 0, bearScore: 0, headlines: "تعذر تحميل الأخبار" };
+              return { sentiment: "NEUTRAL", bullScore: 0, bearScore: 0, headlines: ["تعذر تحميل الأخبار"] };
             }
           }
 
           async function runLiveBot() {
-            const output = {
-              timestamp: new Date().toISOString(),
-              balance: BALANCE,
-              news: null,
-              signals: []
-            };
-
+            const output = { timestamp: new Date().toISOString(), balance: BALANCE, news: null, signals: [] };
             output.news = await fetchNewsSentiment();
 
             for (const coin of COINS) {
@@ -218,10 +184,8 @@ jobs:
                 const livePrice = data[data.length - 1].close;
                 const closedPrice = data[i].close;
 
-                let signal = "WAIT";
-                let entry = 0, sl = 0, tp = 0, size = 0;
-                const tradeAmount = BALANCE * RISK_ALLOCATION; // $5.00 بالضبط
-
+                let signal = "WAIT", entry = 0, sl = 0, tp = 0, size = 0;
+                const tradeAmount = BALANCE * RISK_ALLOCATION;
                 const isNewsGood = output.news.sentiment !== "BEARISH";
                 const crossUp = ema20[i - 1] <= ema50[i - 1] && ema20[i] > ema50[i];
                 const isTrendUp = closedPrice > sma200[i];
@@ -232,7 +196,6 @@ jobs:
                   entry = livePrice;
                   sl = entry - (atr[i] * 1.5);
                   tp = entry + (atr[i] * 3.0);
-
                   if (sl > 0 && tp > entry) {
                     signal = "BUY_SPOT";
                     size = (tradeAmount / entry) * (1 - FEE_RATE);
@@ -240,33 +203,23 @@ jobs:
                 }
 
                 output.signals.push({
-                  coin,
-                  price: formatPrice(livePrice),
-                  rsi: rsi[i].toFixed(1),
-                  trendUp: isTrendUp,
-                  signal,
+                  coin, price: formatPrice(livePrice), rsi: rsi[i].toFixed(1), trendUp: isTrendUp, signal,
                   orderUsdt: signal === "BUY_SPOT" ? tradeAmount.toFixed(2) : null,
                   entry: signal === "BUY_SPOT" ? formatPrice(entry) : null,
                   sl: signal === "BUY_SPOT" ? formatPrice(sl) : null,
                   tp: signal === "BUY_SPOT" ? formatPrice(tp) : null,
                   sizeAfterFee: signal === "BUY_SPOT" ? size.toFixed(6) : null,
-                  action: signal === "BUY_SPOT"
-                    ? `اذهب إلى باينانس Spot واشترِ بإجمالي $${tradeAmount.toFixed(2)} USDT، وضع SL و TP`
-                    : "انتظر"
+                  action: signal === "BUY_SPOT" ? `اشترِ بـ $${tradeAmount.toFixed(2)}` : "انتظر"
                 });
               } catch (err) {
                 output.signals.push({ coin, signal: "ERROR", error: err.message });
               }
             }
-
             fs.writeFileSync("radar-data.json", JSON.stringify(output, null, 2));
-            console.log("✅ تم تحديث الرادار مع الأخبار من 10 منصات!");
+            console.log("✅ تم تحديث الرادار مع العناوين الحقيقية!");
           }
 
-          runLiveBot().catch(err => {
-            console.error(err);
-            process.exit(1);
-          });
+          runLiveBot().catch(err => { console.error(err); process.exit(1); });
           EOF
           node radar.mjs
       - name: Commit and Push JSON
@@ -275,7 +228,7 @@ jobs:
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add radar-data.json
           if ! git diff --staged --quiet; then
-            git commit -m "Update Live Radar Data with Global News"
+            git commit -m "Update Radar with Real Headlines"
             git push
           else
             echo "No changes to commit"
