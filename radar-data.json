@@ -1,17 +1,22 @@
 {
-  "timestamp": "2026-12-12T02:51:55.832Z",
+  "timestamp": "2026-12-12T02:57:42.750Z",
   "balance": 10,
   "news": {
     "sentiment": "BEARISH",
-    "bullScore": 2,
-    "bearScore": 3,
-    "totalNewsFetched": 173,
-    "headlines": "Cointelegraph.com News | Cointelegraph.com News | Here’s what happened in crypto today | US lawmaker moves to block CFTC..."
+    "bullScore": 3,
+    "bearScore": 4,
+    "headlines": [
+      "Here’s what happened in crypto today",
+      "US lawmaker moves to block CFTC’s prediction market framework",
+      "Bitcoin Slides Under $46K as Dollar Strength and Fed Rate Hikes Weigh on Crypto",
+      "&#39;I Don&#39;t Think He Should Be CEO&#39;: Lawmakers Rebuke Jensen Huang After Classified Hearing",
+      "Fed’s Waller says ‘DeFi crypto bros’ can’t escape the need for trust"
+    ]
   },
   "signals": [
     {
       "coin": "BTCUSDT",
-      "price": "47400.17",
+      "price": "47450.00",
       "rsi": "45.0",
       "trendUp": false,
       "signal": "WAIT",
@@ -24,7 +29,7 @@
     },
     {
       "coin": "ETHUSDT",
-      "price": "1454.89",
+      "price": "1455.90",
       "rsi": "47.9",
       "trendUp": false,
       "signal": "WAIT",
@@ -37,7 +42,7 @@
     },
     {
       "coin": "SOLUSDT",
-      "price": "57.4800",
+      "price": "57.5900",
       "rsi": "41.1",
       "trendUp": false,
       "signal": "WAIT",
