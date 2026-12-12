@@ -2,7 +2,7 @@ name: Live Spot Radar ($10 Balance - 50% Size)
 on:
   workflow_dispatch:
   schedule:
-    - cron: "1 */4 * * *" # يعمل تلقائياً بعد إغلاق كل شمعة 4 ساعات بدقيقة
+    - cron: "1 */4 * * *" # يعمل تلقائياً كل 4 ساعات
 
 concurrency:
   group: live-spot-radar
@@ -25,18 +25,15 @@ jobs:
           import fs from "node:fs";
 
           const COINS = ["BTCUSDT", "ETHUSDT", "SOLUSDT"];
-          const BALANCE = 10;           // رصيدك الحقيقي
-          const RISK_ALLOCATION = 0.50; // 50% من الرصيد ($5) لتجاوز الحد الأدنى في باينانس
-          const FEE_RATE = 0.001;
-          const SLIPPAGE = 0.0005;
+          const BALANCE = 10;
+          const RISK_ALLOCATION = 0.50; // مبلغ الصفقة = $5.00
+          const FEE_RATE = 0.001; // رسوم باينانس الفورية 0.1%
 
           async function fetchBinanceData(symbol, interval = "4h", limit = 500) {
             const url = `https://data-api.binance.vision/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`;
             const res = await fetch(url);
             if (!res.ok) throw new Error(`Binance API error (${res.status}) for ${symbol}`);
             const json = await res.json();
-            if (!Array.isArray(json)) throw new Error(`Invalid response for ${symbol}`);
-
             return json.map(d => ({
               open: parseFloat(d[1]),
               high: parseFloat(d[2]),
@@ -44,6 +41,12 @@ jobs:
               close: parseFloat(d[4]),
               closeTime: d[6]
             }));
+          }
+
+          function formatPrice(price) {
+            if (price >= 100) return price.toFixed(2);
+            if (price >= 1) return price.toFixed(4);
+            return price.toFixed(6);
           }
 
           function calcSMA(data, period) {
@@ -97,7 +100,6 @@ jobs:
             let avgGain = gains / period;
             let avgLoss = losses / period;
             rsi[period] = avgLoss === 0 ? 100 : 100 - (100 / (1 + (avgGain / avgLoss)));
-
             for (let i = period + 1; i < data.length; i++) {
               const diff = data[i].close - data[i - 1].close;
               const gain = diff >= 0 ? diff : 0;
@@ -109,12 +111,68 @@ jobs:
             return rsi;
           }
 
+          // --- دالة تحليل الأخبار الذكية (مطابقة دقيقة للكلمات الكاملة) ---
+          async function fetchNewsSentiment() {
+            try {
+              const res = await fetch("https://min-api.cryptocompare.com/data/v2/news/?lang=EN&limit=10");
+              if (!res.ok) throw new Error(`News API error (${res.status})`);
+              const json = await res.json();
+              if (!Array.isArray(json?.Data)) throw new Error("Invalid news payload");
+
+              const titles = json.Data.slice(0, 10).map(n => n.title || "");
+              const headlines = titles.join(" | ");
+
+              const bullWords = [
+                "surge", "jump", "rally", "bull", "high", "approve", "gain", "rise", "adopt",
+                "etf", "buy", "soar", "breakout", "ath", "all-time high", "partnership",
+                "integration", "launch", "upgrade", "inflow", "bullish", "pump", "recover",
+                "recovery", "support", "win", "green", "optimistic", "accumulate", "whale buying",
+                "halving", "mainnet", "listing", "record", "boom", "skyrocket", "positive", "growth"
+              ];
+              const bearWords = [
+                "drop", "fall", "crash", "bear", "low", "ban", "hack", "sell", "fear", "plunge",
+                "lawsuit", "risk", "dump", "plummet", "tumble", "slump", "decline", "dip",
+                "bloodbath", "liquidation", "outflow", "bearish", "panic", "fud", "scam", "fraud",
+                "exploit", "vulnerability", "stolen", "bankrupt", "insolvency", "sec", "regulation",
+                "crackdown", "investigation", "sell-off", "warning", "delay", "reject", "deny",
+                "restrict", "fine", "penalty", "negative", "collapse", "sink"
+              ];
+
+              const bullRegexes = bullWords.map(w => new RegExp(`\\b${w}\\b`, "i"));
+              const bearRegexes = bearWords.map(w => new RegExp(`\\b${w}\\b`, "i"));
+
+              let bullCount = 0;
+              let bearCount = 0;
+
+              for (const title of titles) {
+                for (const rx of bullRegexes) if (rx.test(title)) bullCount++;
+                for (const rx of bearRegexes) if (rx.test(title)) bearCount++;
+              }
+
+              let sentiment = "NEUTRAL";
+              if (bullCount > bearCount) sentiment = "BULLISH";
+              if (bearCount > bullCount) sentiment = "BEARISH";
+
+              return {
+                sentiment,
+                bullScore: bullCount,
+                bearScore: bearCount,
+                headlines: headlines.substring(0, 120) + "..."
+              };
+            } catch (e) {
+              return { sentiment: "NEUTRAL", bullScore: 0, bearScore: 0, headlines: "تعذر تحميل الأخبار" };
+            }
+          }
+
           async function runLiveBot() {
             const output = {
               timestamp: new Date().toISOString(),
               balance: BALANCE,
+              news: null,
               signals: []
             };
+
+            output.news = await fetchNewsSentiment();
 
             for (const coin of COINS) {
               try {
@@ -134,33 +192,40 @@ jobs:
 
                 let signal = "WAIT";
                 let entry = 0, sl = 0, tp = 0, size = 0;
-                const tradeAmount = BALANCE * RISK_ALLOCATION;
+                const tradeAmount = BALANCE * RISK_ALLOCATION; // $5.00 بالضبط
 
+                const isNewsGood = output.news.sentiment !== "BEARISH";
                 const crossUp = ema20[i - 1] <= ema50[i - 1] && ema20[i] > ema50[i];
                 const isTrendUp = closedPrice > sma200[i];
                 const isRsiGood = rsi[i] >= 50 && rsi[i] <= 70;
+                // حماية من تأخر الـ Cron: تجاهل الإشارة إذا تحرك السعر كثيراً بعد إغلاق الشمعة
+                const isPriceNearClose = Math.abs(livePrice - closedPrice) <= (atr[i] * 0.5);
 
-                if (crossUp && isTrendUp && isRsiGood && atr[i] > 0) {
-                  signal = "BUY_SPOT";
-                  entry = livePrice * (1 + SLIPPAGE);
+                if (crossUp && isTrendUp && isRsiGood && atr[i] > 0 && isNewsGood && isPriceNearClose) {
+                  entry = livePrice;
                   sl = entry - (atr[i] * 1.5);
                   tp = entry + (atr[i] * 3.0);
-                  size = tradeAmount / (entry * (1 + FEE_RATE));
+
+                  if (sl > 0 && tp > entry) {
+                    signal = "BUY_SPOT";
+                    // حساب الكمية بقيمة $5.00 كاملة حتى تقبلها باينانس (الرسوم تُخصم تلقائياً من العملة المشتراة)
+                    size = (tradeAmount / entry) * (1 - FEE_RATE);
+                  }
                 }
 
                 output.signals.push({
                   coin,
-                  price: livePrice.toFixed(2),
+                  price: formatPrice(livePrice),
                   rsi: rsi[i].toFixed(1),
                   trendUp: isTrendUp,
                   signal,
                   orderUsdt: signal === "BUY_SPOT" ? tradeAmount.toFixed(2) : null,
-                  entry: signal === "BUY_SPOT" ? entry.toFixed(2) : null,
-                  sl: signal === "BUY_SPOT" ? sl.toFixed(2) : null,
-                  tp: signal === "BUY_SPOT" ? tp.toFixed(2) : null,
-                  size: signal === "BUY_SPOT" ? size.toFixed(6) : null,
+                  entry: signal === "BUY_SPOT" ? formatPrice(entry) : null,
+                  sl: signal === "BUY_SPOT" ? formatPrice(sl) : null,
+                  tp: signal === "BUY_SPOT" ? formatPrice(tp) : null,
+                  sizeAfterFee: signal === "BUY_SPOT" ? size.toFixed(6) : null,
                   action: signal === "BUY_SPOT"
-                    ? `اذهب إلى باينانس واشترِ بـ $${tradeAmount.toFixed(2)} (حوالي ${size.toFixed(6)})، وضع SL و TP`
+                    ? `اذهب إلى باينانس Spot واشترِ بإجمالي $${tradeAmount.toFixed(2)} USDT (Market أو Limit عند ${formatPrice(entry)})، وضع SL و TP`
                     : "انتظر"
                 });
               } catch (err) {
@@ -169,16 +234,7 @@ jobs:
             }
 
             fs.writeFileSync("radar-data.json", JSON.stringify(output, null, 2));
-            console.log("✅ تم تحديث الرادار (تخصيص 50%)!");
-            console.log(JSON.stringify(output, null, 2));
-
-            let md = `### 📡 Live Spot Radar ($${BALANCE} | 50% = $${(BALANCE * RISK_ALLOCATION).toFixed(2)})\n\n`;
-            md += `| العملة | السعر | RSI | الاتجاه (>SMA200) | الإشارة | الدخول | SL | TP | الحجم |\n`;
-            md += `|---|---|---|---|---|---|---|---|---|\n`;
-            for (const s of output.signals) {
-              md += `| ${s.coin} | $${s.price ?? "-"} | ${s.rsi ?? "-"} | ${s.trendUp ? "صاعد" : "هابط"} | ${s.signal} | ${s.entry ?? "-"} | ${s.sl ?? "-"} | ${s.tp ?? "-"} | ${s.size ?? "-"} |\n`;
-            }
-            if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
+            console.log("✅ تم تحديث الرادار مع الأخبار!");
           }
 
           runLiveBot().catch(err => {
@@ -187,14 +243,13 @@ jobs:
           });
           EOF
           node radar.mjs
-          rm -f radar.mjs
       - name: Commit and Push JSON
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add radar-data.json
           if ! git diff --staged --quiet; then
-            git commit -m "Update Live Radar Data"
+            git commit -m "Update Live Radar Data with News"
             git push
           else
             echo "No changes to commit"
