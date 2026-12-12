@@ -1,0 +1,156 @@
+name: Historical Backtest
+on:
+  workflow_dispatch:
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run Backtester
+        run: |
+          cat > bt.mjs <<'EOF'
+          import fs from "node:fs";
+
+          // إعدادات الواقعية الصارمة
+          const FEE_RATE = 0.0005; // 0.05% رسوم
+          const SLIPPAGE = 0.0002; // 0.02% انزلاق سعري
+          const INITIAL_BALANCE = 1000;
+          const RISK_PER_TRADE = 0.02; // 2% من الرصيد لكل صفقة
+
+          async function fetchHistoricalData(symbol = "BTC-USDT-SWAP", bar = "4H") {
+            let allData = [];
+            let after = "";
+            // جلب 300 شمعة (يكفي لبداية الاختبار، يمكن زيادتها لاحقاً)
+            for (let i = 0; i < 3; i++) {
+              const url = `https://www.okx.com/api/v5/market/history-candles?instId=${symbol}&bar=${bar}&limit=100${after ? '&after='+after : ''}`;
+              const res = await fetch(url);
+              const json = await res.json();
+              if (json.code !== "0") break;
+              if (json.data.length === 0) break;
+              allData = [...json.data, ...allData];
+              after = json.data[json.data.length - 1][0];
+              await new Promise(r => setTimeout(r, 200)); // تأخير لتجنب الحظر
+            }
+            // تحويل البيانات وترتيبها من الأقدم للأحدث
+            return allData.map(d => ({
+              time: parseInt(d[0]),
+              open: parseFloat(d[1]),
+              high: parseFloat(d[2]),
+              low: parseFloat(d[3]),
+              close: parseFloat(d[4]),
+              vol: parseFloat(d[5])
+            })).reverse();
+          }
+
+          // حساب المؤشرات (نسخة مبسطة للتوضيح)
+          function calcSMA(data, period) {
+            let sma = new Array(data.length).fill(0);
+            for (let i = period - 1; i < data.length; i++) {
+              let sum = 0;
+              for (let j = 0; j < period; j++) sum += data[i - j].close;
+              sma[i] = sum / period;
+            }
+            return sma;
+          }
+
+          // محرك الاختبار
+          async function runBacktest() {
+            console.log("جاري تحميل البيانات من OKX...");
+            const data = await fetchHistoricalData("BTC-USDT-SWAP", "4H");
+            if (data.length < 200) {
+              console.log("البيانات غير كافية.");
+              return;
+            }
+            
+            console.log(`تم تحميل ${data.length} شمعة.`);
+            
+            const sma200 = calcSMA(data, 200);
+            
+            let balance = INITIAL_BALANCE;
+            let position = null;
+            let trades = [];
+            let maxBalance = balance;
+            let maxDrawdown = 0;
+
+            for (let i = 200; i < data.length - 1; i++) {
+              const currentCandle = data[i];
+              const nextCandle = data[i + 1];
+              
+              // 1. تحديد حالة السوق (مبسط)
+              let marketState = "Sideways";
+              if (currentCandle.close > sma200[i] && sma200[i] > sma200[i-10]) marketState = "Bullish";
+              if (currentCandle.close < sma200[i] && sma200[i] < sma200[i-10]) marketState = "Bearish";
+
+              // 2. إدارة الصفقة المفتوحة
+              if (position) {
+                // جني ربح أو وقف خسارة بسيط (1:2)
+                if (currentCandle.high >= position.tp) {
+                  const exitPrice = position.tp;
+                  const pnl = (exitPrice - position.entry) * position.size;
+                  const fees = (exitPrice * position.size * FEE_RATE) + (position.entry * position.size * FEE_RATE);
+                  balance += (pnl - fees);
+                  trades.push({ type: 'WIN', pnl: pnl - fees, state: position.state });
+                  position = null;
+                } else if (currentCandle.low <= position.sl) {
+                  const exitPrice = position.sl;
+                  const pnl = (exitPrice - position.entry) * position.size;
+                  const fees = (exitPrice * position.size * FEE_RATE) + (position.entry * position.size * FEE_RATE);
+                  balance += (pnl - fees);
+                  trades.push({ type: 'LOSS', pnl: pnl - fees, state: position.state });
+                  position = null;
+                }
+              }
+
+              // 3. فتح صفقة جديدة (استراتيجية تتبع الاتجاه)
+              if (!position && marketState === "Bullish") {
+                // الإشارة: اختراق قمة آخر 20 شمعة
+                const highest20 = Math.max(...data.slice(i - 20, i).map(d => d.high));
+                if (currentCandle.close > highest20) {
+                  // الواقعية: الدخول بسعر افتتاح الشمعة التالية + الانزلاق
+                  const entryPrice = nextCandle.open * (1 + SLIPPAGE);
+                  const sl = entryPrice * 0.98; // وقف خسارة 2%
+                  const tp = entryPrice * 1.04; // هدف 4%
+                  const size = (balance * RISK_PER_TRADE) / (entryPrice - sl);
+                  
+                  position = { entry: entryPrice, sl: sl, tp: tp, size: size, state: marketState };
+                }
+              }
+              
+              // تتبع أقصى هبوط
+              if (balance > maxBalance) maxBalance = balance;
+              const currentDD = ((maxBalance - balance) / maxBalance) * 100;
+              if (currentDD > maxDrawdown) maxDrawdown = currentDD;
+            }
+
+            // 4. حساب المقاييس الصادقة
+            const wins = trades.filter(t => t.type === 'WIN').length;
+            const losses = trades.filter(t => t.type === 'LOSS').length;
+            const totalTrades = trades.length;
+            const winRate = totalTrades > 0 ? (wins / totalTrades) * 100 : 0;
+            const grossProfit = trades.filter(t => t.pnl > 0).reduce((a, b) => a + b.pnl, 0);
+            const grossLoss = Math.abs(trades.filter(t => t.pnl < 0).reduce((a, b) => a + b.pnl, 0));
+            const profitFactor = grossLoss > 0 ? (grossProfit / grossLoss) : 0;
+
+            // 5. طباعة التقرير
+            let md = `### 📊 نتائج الاختبار التاريخي (BTC - 4H)\n\n`;
+            md += `| المقياس | القيمة |\n|---|---|\n`;
+            md += `| الرصيد النهائي | $${balance.toFixed(2)} |\n`;
+            md += `| إجمالي الصفقات | ${totalTrades} |\n`;
+            md += `| نسبة النجاح (Win Rate) | ${winRate.toFixed(2)}% |\n`;
+            md += `| معامل الربح (Profit Factor) | ${profitFactor.toFixed(2)} |\n`;
+            md += `| أقصى هبوط (Max Drawdown) | ${maxDrawdown.toFixed(2)}% |\n\n`;
+            
+            if (totalTrades < 30) {
+              md += `> ⚠️ **تحذير:** عدد الصفقات أقل من 30. النتائج غير موثوقة إحصائياً. نحتاج بيانات أكثر (فريم أصغر) أو فترة أطول.\n`;
+            }
+
+            console.log(md);
+            if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
+          }
+
+          runBacktest().catch(console.error);
+          EOF
+          node bt.mjs
