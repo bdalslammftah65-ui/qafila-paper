@@ -1,10 +1,16 @@
 {
-  "timestamp": "2026-12-12T01:26:34.944Z",
+  "timestamp": "2026-12-12T02:39:14.878Z",
   "balance": 10,
+  "news": {
+    "sentiment": "NEUTRAL",
+    "bullScore": 0,
+    "bearScore": 0,
+    "headlines": "تعذر تحميل الأخبار"
+  },
   "signals": [
     {
       "coin": "BTCUSDT",
-      "price": "47389.68",
+      "price": "47400.47",
       "rsi": "45.0",
       "trendUp": false,
       "signal": "WAIT",
@@ -12,12 +18,12 @@
       "entry": null,
       "sl": null,
       "tp": null,
-      "size": null,
+      "sizeAfterFee": null,
       "action": "انتظر"
     },
     {
       "coin": "ETHUSDT",
-      "price": "1455.61",
+      "price": "1456.21",
       "rsi": "47.9",
       "trendUp": false,
       "signal": "WAIT",
@@ -25,12 +31,12 @@
       "entry": null,
       "sl": null,
       "tp": null,
-      "size": null,
+      "sizeAfterFee": null,
       "action": "انتظر"
     },
     {
       "coin": "SOLUSDT",
-      "price": "57.53",
+      "price": "57.5100",
       "rsi": "41.1",
       "trendUp": false,
       "signal": "WAIT",
@@ -38,7 +44,7 @@
       "entry": null,
       "sl": null,
       "tp": null,
-      "size": null,
+      "sizeAfterFee": null,
       "action": "انتظر"
     }
   ]
