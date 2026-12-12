@@ -1,4 +1,4 @@
-name: Historical Backtest v3 (Binance)
+name: Historical Backtest v4 (ADX & Multi-Coin)
 on:
   workflow_dispatch:
 jobs:
@@ -9,64 +9,49 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Run Backtester v3
+      - name: Run Backtester v4
         run: |
           cat > bt.mjs <<'EOF'
           import fs from "node:fs";
 
-          const FEE_RATE = 0.0005; // 0.05% رسوم
-          const SLIPPAGE = 0.0002; // 0.02% انزلاق سعري
+          const FEE_RATE = 0.0005; 
+          const SLIPPAGE = 0.0002; 
           const INITIAL_BALANCE = 1000;
-          const RISK_PER_TRADE = 0.02; // 2% من الرصيد
+          const RISK_PER_TRADE = 0.02; 
 
-          // دالة جلب البيانات من باينانس (سبوت)
-          async function fetchBinanceData(symbol = "BTCUSDT", interval = "4h", targetCandles = 1500) {
+          async function fetchBinanceData(symbol, interval = "4h", targetCandles = 2000) {
             let allData = [];
             let endTime = Date.now();
-            console.log(`جاري تحميل البيانات من Binance Spot (الهدف: ${targetCandles} شمعة)...`);
-            
             while (allData.length < targetCandles) {
               const url = `https://data-api.binance.vision/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=1000&endTime=${endTime}`;
               const res = await fetch(url);
               const json = await res.json();
               if (!Array.isArray(json) || json.length === 0) break;
-              
-              // نضيف البيانات الجديدة في بداية المصفوفة لأننا نرجع للخلف
               allData = [...json, ...allData];
-              endTime = json[0][0] - 1; // جلب ما قبل أول شمعة تم تحميلها
+              endTime = json[0][0] - 1;
               await new Promise(r => setTimeout(r, 200)); 
             }
-            
             return allData.map(d => ({
-              time: d[0],
-              open: parseFloat(d[1]),
-              high: parseFloat(d[2]),
-              low: parseFloat(d[3]),
-              close: parseFloat(d[4]),
-              vol: parseFloat(d[5])
+              open: parseFloat(d[1]), high: parseFloat(d[2]), low: parseFloat(d[3]), close: parseFloat(d[4])
             }));
           }
 
-          // حساب المؤشرات
           function calcSMA(data, period) {
             let sma = new Array(data.length).fill(0);
             for (let i = period - 1; i < data.length; i++) {
-              let sum = 0;
-              for (let j = 0; j < period; j++) sum += data[i - j].close;
+              let sum = 0; for (let j = 0; j < period; j++) sum += data[i - j].close;
               sma[i] = sum / period;
             }
             return sma;
           }
 
           function calcATR(data, period = 14) {
-            let atr = new Array(data.length).fill(0);
-            let tr = [];
+            let atr = new Array(data.length).fill(0); let tr = [];
             for (let i = 1; i < data.length; i++) {
               tr.push(Math.max(data[i].high - data[i].low, Math.abs(data[i].high - data[i-1].close), Math.abs(data[i].low - data[i-1].close)));
             }
             for (let i = period; i < data.length; i++) {
-              let sum = 0;
-              for (let j = 0; j < period; j++) sum += tr[i - j - 1];
+              let sum = 0; for (let j = 0; j < period; j++) sum += tr[i - j - 1];
               atr[i] = sum / period;
             }
             return atr;
@@ -83,106 +68,110 @@ jobs:
             rsi[period] = 100 - (100 / (1 + (avgGain / (avgLoss || 1))));
             for (let i = period + 1; i < data.length; i++) {
               let diff = data[i].close - data[i-1].close;
-              let gain = diff >= 0 ? diff : 0;
-              let loss = diff < 0 ? -diff : 0;
-              avgGain = ((avgGain * (period - 1)) + gain) / period;
-              avgLoss = ((avgLoss * (period - 1)) + loss) / period;
+              let gain = diff >= 0 ? diff : 0; let loss = diff < 0 ? -diff : 0;
+              avgGain = ((avgGain * (period - 1)) + gain) / period; avgLoss = ((avgLoss * (period - 1)) + loss) / period;
               rsi[i] = 100 - (100 / (1 + (avgGain / (avgLoss || 1))));
             }
             return rsi;
           }
 
-          // محرك الاختبار
-          async function runBacktest() {
-            const data = await fetchBinanceData("BTCUSDT", "4h", 1500);
-            if (data.length < 300) { console.log("بيانات غير كافية"); return; }
-            console.log(`تم تحميل ${data.length} شمعة من باينانس بنجاح.`);
-            
-            const sma200 = calcSMA(data, 200);
-            const atr = calcATR(data, 14);
-            const rsi = calcRSI(data, 14);
-
-            function simulate(strategyName, entryConditionFn) {
-              let balance = INITIAL_BALANCE;
-              let position = null;
-              let trades = [];
-              let maxBalance = balance;
-              let maxDrawdown = 0;
-
-              for (let i = 200; i < data.length - 1; i++) {
-                const current = data[i];
-                const next = data[i + 1];
-                
-                if (position) {
-                  if (current.high >= position.tp) {
-                    const pnl = (position.tp - position.entry) * position.size;
-                    const fees = (position.tp * position.size * FEE_RATE) + (position.entry * position.size * FEE_RATE);
-                    balance += (pnl - fees);
-                    trades.push({ type: 'WIN', pnl: pnl - fees });
-                    position = null;
-                  } else if (current.low <= position.sl) {
-                    const pnl = (position.sl - position.entry) * position.size;
-                    const fees = (position.sl * position.size * FEE_RATE) + (position.entry * position.size * FEE_RATE);
-                    balance += (pnl - fees);
-                    trades.push({ type: 'LOSS', pnl: pnl - fees });
-                    position = null;
-                  }
-                }
-
-                if (!position && entryConditionFn(i)) {
-                  const entryPrice = next.open * (1 + SLIPPAGE);
-                  const currentAtr = atr[i];
-                  const sl = entryPrice - (currentAtr * 1.5); 
-                  const tp = entryPrice + (currentAtr * 3.0);
-                  const riskAmount = balance * RISK_PER_TRADE;
-                  const size = riskAmount / (entryPrice - sl);
-                  
-                  position = { entry: entryPrice, sl: sl, tp: tp, size: size };
-                }
-
-                if (balance > maxBalance) maxBalance = balance;
-                const currentDD = ((maxBalance - balance) / maxBalance) * 100;
-                if (currentDD > maxDrawdown) maxDrawdown = currentDD;
-              }
-
-              const wins = trades.filter(t => t.type === 'WIN').length;
-              const total = trades.length;
-              const winRate = total > 0 ? (wins / total) * 100 : 0;
-              const grossProfit = trades.filter(t => t.pnl > 0).reduce((a, b) => a + b.pnl, 0);
-              const grossLoss = Math.abs(trades.filter(t => t.pnl < 0).reduce((a, b) => a + b.pnl, 0));
-              const profitFactor = grossLoss > 0 ? (grossProfit / grossLoss) : (grossProfit > 0 ? 99 : 0);
-              
-              return { name: strategyName, balance, total, winRate, profitFactor, maxDrawdown };
+          // دالة حساب ADX (مبسطة)
+          function calcADX(data, period = 14) {
+            let adx = new Array(data.length).fill(0);
+            let plusDM = [], minusDM = [], tr = [];
+            for (let i = 1; i < data.length; i++) {
+              let up = data[i].high - data[i-1].high;
+              let down = data[i-1].low - data[i].low;
+              plusDM.push(up > down && up > 0 ? up : 0);
+              minusDM.push(down > up && down > 0 ? down : 0);
+              tr.push(Math.max(data[i].high - data[i].low, Math.abs(data[i].high - data[i-1].close), Math.abs(data[i].low - data[i-1].close)));
             }
+            let smoothTR = 0, smoothPlus = 0, smoothMinus = 0;
+            for(let i=0; i<period; i++){ smoothTR+=tr[i]; smoothPlus+=plusDM[i]; smoothMinus+=minusDM[i]; }
+            let dx = [];
+            for(let i=period; i<tr.length; i++){
+              smoothTR = smoothTR - (smoothTR/period) + tr[i];
+              smoothPlus = smoothPlus - (smoothPlus/period) + plusDM[i];
+              smoothMinus = smoothMinus - (smoothMinus/period) + minusDM[i];
+              let diPlus = 100 * (smoothPlus / smoothTR);
+              let diMinus = 100 * (smoothMinus / smoothTR);
+              dx.push(100 * Math.abs(diPlus - diMinus) / (diPlus + diMinus || 1));
+            }
+            for(let i=period*2; i<data.length; i++){
+              if(i === period*2) {
+                let sum=0; for(let j=0; j<period; j++) sum+=dx[j];
+                adx[i] = sum/period;
+              } else {
+                adx[i] = ((adx[i-1] * (period-1)) + dx[i-period]) / period;
+              }
+            }
+            return adx;
+          }
 
-            // استراتيجية 1: تتبع الاتجاه
-            const trendResult = simulate("تتبع الاتجاه (Trend)", (i) => {
-              if (data[i].close < sma200[i]) return false; 
-              const highest20 = Math.max(...data.slice(i - 20, i).map(d => d.high));
-              return data[i].close > highest20;
-            });
+          function simulate(data, sma200, atr, rsi, adx, startIndex, endIndex, strategyName, entryConditionFn) {
+            let balance = INITIAL_BALANCE, position = null, trades = [], maxBalance = balance, maxDrawdown = 0;
+            for (let i = startIndex; i < endIndex - 1; i++) {
+              if (position) {
+                if (data[i].high >= position.tp) {
+                  const pnl = (position.tp - position.entry) * position.size;
+                  const fees = (position.tp * position.size * FEE_RATE) + (position.entry * position.size * FEE_RATE);
+                  balance += (pnl - fees); trades.push({ type: 'WIN', pnl: pnl - fees }); position = null;
+                } else if (data[i].low <= position.sl) {
+                  const pnl = (position.sl - position.entry) * position.size;
+                  const fees = (position.sl * position.size * FEE_RATE) + (position.entry * position.size * FEE_RATE);
+                  balance += (pnl - fees); trades.push({ type: 'LOSS', pnl: pnl - fees }); position = null;
+                }
+              }
+              if (!position && entryConditionFn(i)) {
+                const entryPrice = data[i + 1].open * (1 + SLIPPAGE);
+                const sl = entryPrice - (atr[i] * 1.5); 
+                const tp = entryPrice + (atr[i] * 3.0);
+                const size = (balance * RISK_PER_TRADE) / (entryPrice - sl);
+                position = { entry: entryPrice, sl: sl, tp: tp, size: size };
+              }
+              if (balance > maxBalance) maxBalance = balance;
+              const currentDD = ((maxBalance - balance) / maxBalance) * 100;
+              if (currentDD > maxDrawdown) maxDrawdown = currentDD;
+            }
+            const wins = trades.filter(t => t.type === 'WIN').length;
+            const total = trades.length;
+            const winRate = total > 0 ? (wins / total) * 100 : 0;
+            const grossProfit = trades.filter(t => t.pnl > 0).reduce((a, b) => a + b.pnl, 0);
+            const grossLoss = Math.abs(trades.filter(t => t.pnl < 0).reduce((a, b) => a + b.pnl, 0));
+            const profitFactor = grossLoss > 0 ? (grossProfit / grossLoss) : (grossProfit > 0 ? 99 : 0);
+            return { name: strategyName, balance, total, winRate, profitFactor, maxDrawdown };
+          }
 
-            // استراتيجية 2: الارتداد
-            const reversionResult = simulate("الارتداد (Mean Reversion)", (i) => {
-              const distFromSma = Math.abs(data[i].close - sma200[i]) / data[i].close;
-              if (distFromSma > 0.05) return false; 
-              return rsi[i] < 30;
-            });
+          async function runBacktest() {
+            const coins = ["BTCUSDT", "ETHUSDT", "SOLUSDT"];
+            let md = `### 📊 نتائج الاختبار المتقدم V4 (Walk-Forward + ADX)\n\n`;
+            md += `*البيانات مقسمة: تدريب (نصف البيانات) واختبار (النصف المخفي).*\n\n`;
 
-            let md = `### 📊 نتائج الاختبار التاريخي (Binance Spot - BTC - 4H)\n\n`;
-            md += `**عدد الشموع:** ${data.length} شمعة\n\n`;
-            md += `| الاستراتيجية | الرصيد النهائي | الصفقات | نسبة النجاح | معامل الربح | أقصى هبوط |\n`;
-            md += `|---|---|---|---|---|---|\n`;
-            [trendResult, reversionResult].forEach(r => {
-              md += `| ${r.name} | $${r.balance.toFixed(2)} | ${r.total} | ${r.winRate.toFixed(1)}% | ${r.profitFactor.toFixed(2)} | ${r.maxDrawdown.toFixed(2)}% |\n`;
-            });
-            
-            md += `\n> 💡 **ملاحظة:** معامل الربح (Profit Factor) يجب أن يكون أكبر من 1.2 ليعتبر جيداً.\n`;
+            for (let coin of coins) {
+              const data = await fetchBinanceData(coin, "4h", 2000);
+              if (data.length < 300) continue;
+              const sma200 = calcSMA(data, 200), atr = calcATR(data, 14), rsi = calcRSI(data, 14), adx = calcADX(data, 14);
+              const mid = Math.floor(data.length / 2);
 
+              const trendCond = (i) => data[i].close > sma200[i] && adx[i] > 25 && data[i].close > Math.max(...data.slice(i - 20, i).map(d => d.high));
+              const revCond = (i) => adx[i] < 20 && rsi[i] < 30;
+
+              const r1_in = simulate(data, sma200, atr, rsi, adx, 200, mid, "ترند (تدريب)", trendCond);
+              const r1_out = simulate(data, sma200, atr, rsi, adx, mid, data.length, "ترند (اختبار)", trendCond);
+              
+              const r2_in = simulate(data, sma200, atr, rsi, adx, 200, mid, "ارتداد (تدريب)", revCond);
+              const r2_out = simulate(data, sma200, atr, rsi, adx, mid, data.length, "ارتداد (اختبار)", revCond);
+
+              md += `#### 🪙 ${coin}\n`;
+              md += `| الاستراتيجية | الرصيد | الصفقات | النجاح | معامل الربح | الهبوط |\n|---|---|---|---|---|---|\n`;
+              [r1_in, r1_out, r2_in, r2_out].forEach(r => {
+                md += `| ${r.name} | $${r.balance.toFixed(2)} | ${r.total} | ${r.winRate.toFixed(1)}% | ${r.profitFactor.toFixed(2)} | ${r.maxDrawdown.toFixed(1)}% |\n`;
+              });
+              md += `\n`;
+            }
             console.log(md);
             if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
           }
-
           runBacktest().catch(console.error);
           EOF
           node bt.mjs
