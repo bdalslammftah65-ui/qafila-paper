@@ -1,0 +1,45 @@
+{
+  "timestamp": "2026-12-12T01:26:34.944Z",
+  "balance": 10,
+  "signals": [
+    {
+      "coin": "BTCUSDT",
+      "price": "47389.68",
+      "rsi": "45.0",
+      "trendUp": false,
+      "signal": "WAIT",
+      "orderUsdt": null,
+      "entry": null,
+      "sl": null,
+      "tp": null,
+      "size": null,
+      "action": "انتظر"
+    },
+    {
+      "coin": "ETHUSDT",
+      "price": "1455.61",
+      "rsi": "47.9",
+      "trendUp": false,
+      "signal": "WAIT",
+      "orderUsdt": null,
+      "entry": null,
+      "sl": null,
+      "tp": null,
+      "size": null,
+      "action": "انتظر"
+    },
+    {
+      "coin": "SOLUSDT",
+      "price": "57.53",
+      "rsi": "41.1",
+      "trendUp": false,
+      "signal": "WAIT",
+      "orderUsdt": null,
+      "entry": null,
+      "sl": null,
+      "tp": null,
+      "size": null,
+      "action": "انتظر"
+    }
+  ]
+}
