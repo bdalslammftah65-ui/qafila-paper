@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-12T02:39:14.878Z",
+  "timestamp": "2026-12-12T02:47:09.797Z",
   "balance": 10,
   "news": {
     "sentiment": "NEUTRAL",
@@ -10,7 +10,7 @@
   "signals": [
     {
       "coin": "BTCUSDT",
-      "price": "47400.47",
+      "price": "47454.94",
       "rsi": "45.0",
       "trendUp": false,
       "signal": "WAIT",
@@ -23,7 +23,7 @@
     },
     {
       "coin": "ETHUSDT",
-      "price": "1456.21",
+      "price": "1456.97",
       "rsi": "47.9",
       "trendUp": false,
       "signal": "WAIT",
@@ -36,7 +36,7 @@
     },
     {
       "coin": "SOLUSDT",
-      "price": "57.5100",
+      "price": "57.5200",
       "rsi": "41.1",
       "trendUp": false,
       "signal": "WAIT",
