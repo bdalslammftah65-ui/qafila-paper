@@ -1,15 +1,15 @@
-name: Historical Backtest v6 (Multi-Timeframe)
+name: Historical Backtest v7 (Trailing Stop)
 on:
   workflow_dispatch:
 jobs:
   backtest:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Run Backtester v6
+      - name: Run Backtester v7
         run: |
           cat > bt.mjs <<'EOF'
           import fs from "node:fs";
@@ -36,7 +36,6 @@ jobs:
             }));
           }
 
-          // حسابات المؤشرات
           function calcSMA(data, period) {
             let sma = new Array(data.length).fill(0);
             for (let i = period - 1; i < data.length; i++) {
@@ -105,26 +104,37 @@ jobs:
             return adx;
           }
 
+          // محرك الاختبار مع الوقف المتحرك
           function simulate(data, sma200, atr, rsi, adx, startIndex, endIndex, strategyName, entryConditionFn) {
             let balance = INITIAL_BALANCE, position = null, trades = [], maxBalance = balance, maxDrawdown = 0;
+            
             for (let i = startIndex; i < endIndex - 1; i++) {
               if (position) {
+                // 1. فحص الهدف
                 if (data[i].high >= position.tp) {
                   const pnl = (position.tp - position.entry) * position.size;
                   const fees = (position.tp * position.size * FEE_RATE) + (position.entry * position.size * FEE_RATE);
                   balance += (pnl - fees); trades.push({ type: 'WIN', pnl: pnl - fees }); position = null;
-                } else if (data[i].low <= position.sl) {
+                } 
+                // 2. فحص وقف الخسارة (المتحرك أو الأصلي)
+                else if (data[i].low <= position.sl) {
                   const pnl = (position.sl - position.entry) * position.size;
                   const fees = (position.sl * position.size * FEE_RATE) + (position.entry * position.size * FEE_RATE);
                   balance += (pnl - fees); trades.push({ type: 'LOSS', pnl: pnl - fees }); position = null;
                 }
+                // 3. تحديث الوقف المتحرك (إذا تحرك السعر لصالحنا بمقدار 1 ATR)
+                else if (!position.trailed && data[i].high >= position.entry + (atr[i] * 1.0)) {
+                   position.sl = position.entry; // نقل الوقف لنقطة الدخول (Break-even)
+                   position.trailed = true;
+                }
               }
+
               if (!position && entryConditionFn(i)) {
                 const entryPrice = data[i + 1].open * (1 + SLIPPAGE);
                 const sl = entryPrice - (atr[i] * 1.5); 
-                const tp = entryPrice + (atr[i] * 3.0);
+                const tp = entryPrice + (atr[i] * 4.0); // زيادة الهدف إلى 4 ATR لتعويض الوقف المتحرك
                 const size = (balance * RISK_PER_TRADE) / (entryPrice - sl);
-                position = { entry: entryPrice, sl: sl, tp: tp, size: size };
+                position = { entry: entryPrice, sl: sl, tp: tp, size: size, trailed: false };
               }
               if (balance > maxBalance) maxBalance = balance;
               const currentDD = ((maxBalance - balance) / maxBalance) * 100;
@@ -140,10 +150,10 @@ jobs:
           }
 
           async function runBacktest() {
-            const timeframes = ["1m", "15m", "30m"];
+            const timeframes = ["30m", "4h"];
             const coins = ["BTCUSDT", "ETHUSDT", "SOLUSDT"];
-            let md = `### 📊 نتائج الاختبار المتقدم V6 (فريمات متعددة)\n\n`;
-            md += `*البيانات مقسمة: تدريب (نصف البيانات) واختبار (النصف المخفي).*\n\n`;
+            let md = `### 📊 نتائج الاختبار V7 (مع الوقف المتحرك - Trailing Stop)\n\n`;
+            md += `*تمت إضافة ميزة نقل وقف الخسارة لنقطة الدخول بعد ربح 1 ATR، وزيادة الهدف إلى 4 ATR.*\n\n`;
 
             for (let tf of timeframes) {
               md += `## ⏱️ الفريم الزمني: ${tf}\n\n`;
