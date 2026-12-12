@@ -1,16 +1,17 @@
 {
-  "timestamp": "2026-12-12T02:47:09.797Z",
+  "timestamp": "2026-12-12T02:51:55.832Z",
   "balance": 10,
   "news": {
-    "sentiment": "NEUTRAL",
-    "bullScore": 0,
-    "bearScore": 0,
-    "headlines": "تعذر تحميل الأخبار"
+    "sentiment": "BEARISH",
+    "bullScore": 2,
+    "bearScore": 3,
+    "totalNewsFetched": 173,
+    "headlines": "Cointelegraph.com News | Cointelegraph.com News | Here’s what happened in crypto today | US lawmaker moves to block CFTC..."
   },
   "signals": [
     {
       "coin": "BTCUSDT",
-      "price": "47454.94",
+      "price": "47400.17",
       "rsi": "45.0",
       "trendUp": false,
       "signal": "WAIT",
@@ -23,7 +24,7 @@
     },
     {
       "coin": "ETHUSDT",
-      "price": "1456.97",
+      "price": "1454.89",
       "rsi": "47.9",
       "trendUp": false,
       "signal": "WAIT",
@@ -36,7 +37,7 @@
     },
     {
       "coin": "SOLUSDT",
-      "price": "57.5200",
+      "price": "57.4800",
       "rsi": "41.1",
       "trendUp": false,
       "signal": "WAIT",
