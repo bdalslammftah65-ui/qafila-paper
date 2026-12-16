@@ -1,23 +1,23 @@
 {
-  "timestamp": "2026-12-15T17:56:09.207Z",
+  "timestamp": "2026-12-16T09:04:00.591Z",
   "balance": 10,
   "news": {
-    "sentiment": "BULLISH",
+    "sentiment": "BEARISH",
     "bullScore": 3,
-    "bearScore": 2,
+    "bearScore": 9,
     "headlines": [
-      "تقوم Google Cloud بإيقاف خدمات عقدة blockchain وسط الدفع المؤسسي",
-      "إليك ما حدث في العملات المشفرة اليوم",
-      "ANT، NVDA، BTC، ETH، NEAR: الأكثر تداولًا على Decrypt",
-      "انخفضت عملة البيتكوين الآن بنسبة 64% عن ذروتها: ماذا سيحدث بعد ذلك؟",
-      "خطاب عدم اتخاذ إجراء من هيئة الأوراق المالية والبورصة يفتح الباب أمام صندوق الاستثمار المتداول (ETF) المكون من 500 شركة من WisdomTree"
+      "يقول الرئيس التنفيذي لشركة CryptoQuant إن عملة البيتكوين قد تصل إلى 40 ألف دولار أو تنخفض إلى 30 ألف دولار",
+      "تقوم Zcash بتحديث Zebra وتزيل العوائق الرئيسية أمام المدفوعات المقاومة للكم",
+      "توضح جلسة برمجة الغضب لـ xQc سبب توقف هندسة الذكاء الاصطناعي رسميًا",
+      "تستعد Zcash لتصبح مقاومة للكم: وإليك الطريقة",
+      "قامت Ark Invest بشراء أسهم Coinbase وCircle حيث وصل كلاهما إلى أدنى مستوياته خلال 52 أسبوعًا"
     ]
   },
   "signals": [
     {
       "coin": "BTCUSDT",
-      "price": "45045.21",
-      "rsi": "37.0",
+      "price": "44220.01",
+      "rsi": "37.6",
       "trendUp": false,
       "signal": "WAIT",
       "orderUsdt": null,
@@ -29,8 +29,8 @@
     },
     {
       "coin": "ETHUSDT",
-      "price": "1391.61",
-      "rsi": "36.3",
+      "price": "1378.46",
+      "rsi": "42.2",
       "trendUp": false,
       "signal": "WAIT",
       "orderUsdt": null,
@@ -42,8 +42,8 @@
     },
     {
       "coin": "SOLUSDT",
-      "price": "55.3700",
-      "rsi": "36.1",
+      "price": "55.5100",
+      "rsi": "42.7",
       "trendUp": false,
       "signal": "WAIT",
       "orderUsdt": null,
