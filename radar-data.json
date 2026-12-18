@@ -1,23 +1,23 @@
 {
-  "timestamp": "2026-12-18T10:15:40.698Z",
+  "timestamp": "2026-12-18T17:15:04.902Z",
   "balance": 10,
   "news": {
-    "sentiment": "BEARISH",
-    "bullScore": 3,
-    "bearScore": 4,
+    "sentiment": "BULLISH",
+    "bullScore": 6,
+    "bearScore": 5,
     "headlines": [
-      "Bitcoin developers unveil ‘Waystone’ to protect BTC from quantum theft",
-      "Ether reclaims No. 2 spot from USDT as Bitcoin slips below $45K",
-      "Ledger Customer Data Exposed Again, This Time Through Bitcoin Wallet Maker’s Reviews Vendor",
-      "Jack Dorsey's Block to Pay Nearly $1 Billion Over Cash App's Money-Laundering Failures",
-      "FBI says TraderTraitor used fake company to target crypto firms as North Korean thefts near $8 billion"
+      "إليك ما حدث في العملات المشفرة اليوم",
+      "تحصل Bitget على ترخيص دبي لتداول العملات المشفرة الفورية والهامش",
+      "Bitcoin Whale تحرك 23 مليون دولار في BTC بعد 15 عامًا من السكون",
+      "قراصنة كوريا الشمالية يتظاهرون بأنهم شركة عملات مشفرة \"CITA Lab\" لاستهداف موظفي DevOps: مكتب التحقيقات الفيدرالي",
+      "قام مطورو Ethereum بإلغاء 20 مقترحًا من Hegota لإعطاء الأولوية لأمن ما بعد الكم"
     ]
   },
   "signals": [
     {
       "coin": "BTCUSDT",
-      "price": "44295.25",
-      "rsi": "45.5",
+      "price": "45319.37",
+      "rsi": "50.0",
       "trendUp": false,
       "signal": "WAIT",
       "orderUsdt": null,
@@ -29,8 +29,8 @@
     },
     {
       "coin": "ETHUSDT",
-      "price": "1425.99",
-      "rsi": "51.8",
+      "price": "1492.17",
+      "rsi": "61.5",
       "trendUp": false,
       "signal": "WAIT",
       "orderUsdt": null,
@@ -42,8 +42,8 @@
     },
     {
       "coin": "SOLUSDT",
-      "price": "54.9300",
-      "rsi": "46.5",
+      "price": "56.7900",
+      "rsi": "50.7",
       "trendUp": false,
       "signal": "WAIT",
       "orderUsdt": null,
