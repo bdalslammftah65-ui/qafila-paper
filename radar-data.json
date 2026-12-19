@@ -1,10 +1,10 @@
 {
-  "timestamp": "2026-12-18T23:17:14.025Z",
+  "timestamp": "2026-12-19T03:31:20.392Z",
   "balance": 10,
   "news": {
     "sentiment": "BULLISH",
     "bullScore": 8,
-    "bearScore": 5,
+    "bearScore": 4,
     "headlines": [
       "تقوم Binance بتقييد معاملات KuCoin بعد عقوبات الاتحاد الأوروبي",
       "إليك ما حدث في العملات المشفرة اليوم",
@@ -16,8 +16,8 @@
   "signals": [
     {
       "coin": "BTCUSDT",
-      "price": "45686.50",
-      "rsi": "52.9",
+      "price": "46896.61",
+      "rsi": "52.6",
       "trendUp": false,
       "signal": "WAIT",
       "orderUsdt": null,
@@ -29,8 +29,8 @@
     },
     {
       "coin": "ETHUSDT",
-      "price": "1517.32",
-      "rsi": "61.8",
+      "price": "1557.84",
+      "rsi": "63.9",
       "trendUp": false,
       "signal": "WAIT",
       "orderUsdt": null,
@@ -42,8 +42,8 @@
     },
     {
       "coin": "SOLUSDT",
-      "price": "57.6400",
-      "rsi": "57.5",
+      "price": "59.5000",
+      "rsi": "57.8",
       "trendUp": false,
       "signal": "WAIT",
       "orderUsdt": null,
