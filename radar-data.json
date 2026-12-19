@@ -1,22 +1,22 @@
 {
-  "timestamp": "2026-12-19T09:48:33.273Z",
+  "timestamp": "2026-12-19T16:24:20.018Z",
   "balance": 10,
   "news": {
-    "sentiment": "NEUTRAL",
+    "sentiment": "BULLISH",
     "bullScore": 9,
-    "bearScore": 9,
+    "bearScore": 6,
     "headlines": [
       "تقوم Binance بتقييد معاملات KuCoin بعد عقوبات الاتحاد الأوروبي",
       "إليك ما حدث في العملات المشفرة اليوم",
+      "تسابق Base وArbitrum إلى إجراء إثبات كمي لمحفظة العملات المشفرة الخاصة بك بحلول عام 2027",
       "تجاوزت سرقات العملات المشفرة رقمًا قياسيًا قدره 10 مليارات دولار في عام 2026، وكانت كوريا الشمالية وراء معظمها",
-      "قبل 13 عامًا، وُلدت صورة ميمي للبيتكوين: من لا يزال محتفظًا بها؟",
       "الخطة الكمومية لـ \"Waystone\" الخاصة بـ Bitcoin تسقط Tripwire، وتنقل محافظ BTC القديمة 92 مليون دولار، والمزيد"
     ]
   },
   "signals": [
     {
       "coin": "BTCUSDT",
-      "price": "46985.58",
+      "price": "47241.16",
       "rsi": "62.0",
       "trendUp": false,
       "signal": "WAIT",
@@ -29,8 +29,8 @@
     },
     {
       "coin": "ETHUSDT",
-      "price": "1565.82",
-      "rsi": "70.5",
+      "price": "1564.81",
+      "rsi": "67.6",
       "trendUp": false,
       "signal": "WAIT",
       "orderUsdt": null,
@@ -42,8 +42,8 @@
     },
     {
       "coin": "SOLUSDT",
-      "price": "60.1800",
-      "rsi": "67.3",
+      "price": "60.3300",
+      "rsi": "66.9",
       "trendUp": false,
       "signal": "WAIT",
       "orderUsdt": null,
