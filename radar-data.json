@@ -1,23 +1,23 @@
 {
-  "timestamp": "2026-12-22T21:12:51.008Z",
+  "timestamp": "2026-12-23T04:26:16.941Z",
   "balance": 10,
   "news": {
-    "sentiment": "BEARISH",
-    "bullScore": 1,
-    "bearScore": 5,
+    "sentiment": "BULLISH",
+    "bullScore": 7,
+    "bearScore": 6,
     "headlines": [
-      "Gemini expands prediction market business as crypto trading slows",
-      "Nomura’s crypto trading freeze sends staff to padel courts: Report",
-      "Five of the Best-Performing Crypto Stocks of 2026",
-      "Decrypt’s Emerging Tech Trend of the Year 2026: Agentic AI",
-      "CFTC sues California and AG Rob Bonta, warns Kalshi crackdown could ‘spark a liquidity crisis’"
+      "تقوم الحكومات بإيقاف الخدمات عن العمل بينما يهدد قراصنة الذكاء الاصطناعي عيد الميلاد",
+      "المشرعون الأمريكيون يحثون العملات المشفرة والبنوك على الانتقال إلى مرحلة ما بعد الكم في \"مهمة لا تفشل\"",
+      "خمسة من أفضل أسهم العملات المشفرة أداءً لعام 2026",
+      "الاتجاه التكنولوجي الناشئ لشركة Decrypt لعام 2026: الذكاء الاصطناعي الوكيل",
+      "ارتفع سعر Zcash بنسبة 25%، وارتفعت عملة البيتكوين بعد أن نشرت Anthropic ملاحظات بحثية ما بعد الكم"
     ]
   },
   "signals": [
     {
       "coin": "BTCUSDT",
-      "price": "47371.96",
-      "rsi": "47.3",
+      "price": "47159.75",
+      "rsi": "56.9",
       "trendUp": false,
       "signal": "WAIT",
       "orderUsdt": null,
@@ -29,8 +29,8 @@
     },
     {
       "coin": "ETHUSDT",
-      "price": "1531.21",
-      "rsi": "47.6",
+      "price": "1522.92",
+      "rsi": "53.3",
       "trendUp": false,
       "signal": "WAIT",
       "orderUsdt": null,
@@ -42,8 +42,8 @@
     },
     {
       "coin": "SOLUSDT",
-      "price": "60.1100",
-      "rsi": "48.8",
+      "price": "58.5800",
+      "rsi": "50.4",
       "trendUp": false,
       "signal": "WAIT",
       "orderUsdt": null,
