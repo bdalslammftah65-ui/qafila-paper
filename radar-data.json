@@ -1,23 +1,23 @@
 {
-  "timestamp": "2026-12-26T04:11:26.705Z",
+  "timestamp": "2026-12-26T14:37:08.995Z",
   "balance": 10,
   "news": {
-    "sentiment": "NEUTRAL",
+    "sentiment": "BULLISH",
     "bullScore": 6,
-    "bearScore": 6,
+    "bearScore": 5,
     "headlines": [
-      "Lido operator Launchnodes to exit Ethereum validators following security breach",
-      "Bitcoin went mainstream, but can it stay revolutionary?",
-      "The 10 Most-Hyped Crypto Projects of 2026",
-      "The Year in AI Security 2026: The Machines Start Hacking on Their Own",
-      "Crypto’s 12 biggest stories of 2026: From bitcoin’s bear market to Strategy’s BTC sales, tokenized stocks and the $6.3 billion Binance hack"
+      "يُظهر سجل العملات المشفرة MiCA الخاص بالاتحاد الأوروبي تشققات بعد عامين من طرحه",
+      "مشغل Lido Launchnodes للخروج من أدوات التحقق من صحة Ethereum بعد الاختراق الأمني",
+      "مشاريع العملات المشفرة العشرة الأكثر رواجًا لعام 2026",
+      "عام أمن الذكاء الاصطناعي 2026: الآلات تبدأ في القرصنة من تلقاء نفسها",
+      "أكبر 12 قصة عن العملات المشفرة لعام 2026: من سوق البيتكوين الهابط إلى مبيعات BTC الخاصة بشركة Strategy، والأسهم الرمزية، واختراق Binance بقيمة 6.3 مليار دولار"
     ]
   },
   "signals": [
     {
       "coin": "BTCUSDT",
-      "price": "48937.59",
-      "rsi": "56.4",
+      "price": "49400.48",
+      "rsi": "58.0",
       "trendUp": false,
       "signal": "WAIT",
       "orderUsdt": null,
@@ -29,8 +29,8 @@
     },
     {
       "coin": "ETHUSDT",
-      "price": "1560.01",
-      "rsi": "53.5",
+      "price": "1577.37",
+      "rsi": "55.5",
       "trendUp": true,
       "signal": "WAIT",
       "orderUsdt": null,
@@ -42,8 +42,8 @@
     },
     {
       "coin": "SOLUSDT",
-      "price": "59.7700",
-      "rsi": "49.8",
+      "price": "60.1600",
+      "rsi": "50.0",
       "trendUp": false,
       "signal": "WAIT",
       "orderUsdt": null,
