@@ -1,23 +1,23 @@
 {
-  "timestamp": "2026-12-25T21:02:27.441Z",
+  "timestamp": "2026-12-26T04:11:26.705Z",
   "balance": 10,
   "news": {
-    "sentiment": "BEARISH",
-    "bullScore": 5,
-    "bearScore": 8,
+    "sentiment": "NEUTRAL",
+    "bullScore": 6,
+    "bearScore": 6,
     "headlines": [
-      "أصبحت عملة البيتكوين سائدة، لكن هل يمكن أن تظل ثورية؟",
-      "تصل عملة البيتكوين إلى 50 ألف دولار، لكن شركة Glassnode تحذر من أن قاع السوق قد لا يكون موجودًا",
-      "مشاريع العملات المشفرة العشرة الأكثر رواجًا لعام 2026",
-      "عام أمن الذكاء الاصطناعي 2026: الآلات تبدأ في القرصنة من تلقاء نفسها",
-      "أكبر 12 قصة عن العملات المشفرة لعام 2026: من سوق البيتكوين الهابط إلى مبيعات BTC الخاصة بشركة Strategy، والأسهم الرمزية، واختراق Binance بقيمة 6.3 مليار دولار"
+      "Lido operator Launchnodes to exit Ethereum validators following security breach",
+      "Bitcoin went mainstream, but can it stay revolutionary?",
+      "The 10 Most-Hyped Crypto Projects of 2026",
+      "The Year in AI Security 2026: The Machines Start Hacking on Their Own",
+      "Crypto’s 12 biggest stories of 2026: From bitcoin’s bear market to Strategy’s BTC sales, tokenized stocks and the $6.3 billion Binance hack"
     ]
   },
   "signals": [
     {
       "coin": "BTCUSDT",
-      "price": "49430.79",
-      "rsi": "61.4",
+      "price": "48937.59",
+      "rsi": "56.4",
       "trendUp": false,
       "signal": "WAIT",
       "orderUsdt": null,
@@ -29,8 +29,8 @@
     },
     {
       "coin": "ETHUSDT",
-      "price": "1574.92",
-      "rsi": "57.2",
+      "price": "1560.01",
+      "rsi": "53.5",
       "trendUp": true,
       "signal": "WAIT",
       "orderUsdt": null,
@@ -42,8 +42,8 @@
     },
     {
       "coin": "SOLUSDT",
-      "price": "60.9300",
-      "rsi": "56.0",
+      "price": "59.7700",
+      "rsi": "49.8",
       "trendUp": false,
       "signal": "WAIT",
       "orderUsdt": null,
