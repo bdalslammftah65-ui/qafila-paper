@@ -1,23 +1,23 @@
 {
-  "timestamp": "2026-12-31T00:49:24.173Z",
+  "timestamp": "2026-12-31T11:50:41.911Z",
   "balance": 10,
   "news": {
     "sentiment": "BULLISH",
-    "bullScore": 5,
+    "bullScore": 8,
     "bearScore": 4,
     "headlines": [
-      "تشير الوكالات الأمريكية إلى أن خوارزميات التشفير معرضة للخطر بسبب تقدم الذكاء الاصطناعي",
-      "إليك ما حدث في العملات المشفرة اليوم",
-      "يعتذر رئيس الذكاء الاصطناعي في شركة Meta بعد أن يكشف الصوت المسرب عن رأيه في العمال البشريين",
-      "ربما قام مستخدم مجهول لـ GitHub بحل إحدى أكبر مشكلات الرياضيات مع كلود",
-      "توقعات العملات المشفرة لعام 2027: تعافي البيتكوين والأمن الكمي وسوق العملات المستقرة بقيمة 600 مليار دولار"
+      "Bitcoin active addresses fall 11% in a week to lowest since 2019",
+      "Bitcoin ETFs draw $53M in inflows on penultimate trading day of 2026",
+      "Meta’s AI Chief Apologizes After Leaked Audio Reveals What He Thinks of Human Workers",
+      "An Anonymous GitHub User May Have Solved One of Math’s Biggest Problems With Claude",
+      "Cambodia detains North Korean man over fraud, money laundering charges linked to $1.2 billion in bitcoin transfers: report"
     ]
   },
   "signals": [
     {
       "coin": "BTCUSDT",
-      "price": "50831.66",
-      "rsi": "61.8",
+      "price": "51072.63",
+      "rsi": "68.9",
       "trendUp": true,
       "signal": "WAIT",
       "orderUsdt": null,
@@ -29,8 +29,8 @@
     },
     {
       "coin": "ETHUSDT",
-      "price": "1623.23",
-      "rsi": "59.1",
+      "price": "1641.25",
+      "rsi": "67.7",
       "trendUp": true,
       "signal": "WAIT",
       "orderUsdt": null,
@@ -42,8 +42,8 @@
     },
     {
       "coin": "SOLUSDT",
-      "price": "61.0900",
-      "rsi": "54.3",
+      "price": "61.3900",
+      "rsi": "57.3",
       "trendUp": false,
       "signal": "WAIT",
       "orderUsdt": null,
